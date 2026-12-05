@@ -133,6 +133,14 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
         status = "Unsaved changes."
     }
 
+    func removePages(_ ids: Set<String>) {
+        func prune(_ nodes: [ContentNode]) -> [ContentNode] {
+            nodes.filter { !ids.contains($0.id) }.map { node in node.children = prune(node.children); return node }
+        }
+        pages = prune(pages)
+        changed()
+    }
+
     func addNode(news isNews: Bool) {
         let node = newNode(isNews ? .news : .page, siblings: isNews ? self.news : pages, rootPage: !isNews)
         if isNews { news.append(node) } else { pages.append(node) }
@@ -730,13 +738,7 @@ struct EditorView: View {
                         }
                     }
                     .onDelete { offsets in
-                        let ids = Set(offsets.map { rows[$0].node.id })
-                        func prune(_ nodes: inout [ContentNode]) {
-                            nodes.removeAll { ids.contains($0.id) }
-                            for node in nodes { prune(&node.children) }
-                        }
-                        prune(&model.pages)
-                        model.changed()
+                        model.removePages(Set(offsets.map { rows[$0].node.id }))
                     }
                 }
             }
