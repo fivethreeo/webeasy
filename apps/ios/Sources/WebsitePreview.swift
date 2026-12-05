@@ -12,6 +12,11 @@ struct WebsitePreview: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let view = WKWebView()
         view.navigationDelegate = context.coordinator
+        // Published pages have no background of their own; keep the preview light like a browser, not dark-mode black.
+        view.overrideUserInterfaceStyle = .light
+        view.isOpaque = true
+        view.backgroundColor = .white
+        view.scrollView.backgroundColor = .white
         return view
     }
 
