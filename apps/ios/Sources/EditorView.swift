@@ -59,6 +59,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
     @Published var status = "Opening local SQLite project..."
     @Published var ready = false
     @Published var confirmingPublish = false
+    @Published var unsaved = false
     @Published var advancedUI = UserDefaults.standard.bool(forKey: "advancedUI") {
         didSet { UserDefaults.standard.set(advancedUI, forKey: "advancedUI") }
     }
@@ -128,7 +129,14 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
     func changed() {
         if homePageID == nil || pagePath(homePageID!) == nil { homePageID = pages.first?.id }
         revision += 1
+        unsaved = true
         status = "Unsaved changes."
+    }
+
+    func addNode(news isNews: Bool) {
+        let node = newNode(isNews ? .news : .page, siblings: isNews ? self.news : pages, rootPage: !isNews)
+        if isNews { news.append(node) } else { pages.append(node) }
+        changed()
     }
 
     private func nodeData(_ node: ContentNode) throws -> Data {
@@ -341,6 +349,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
                 automaticSlugs.subtract(nodes.keys)
                 savedHomePageID = savedHome
                 savedProject = data
+                if savedRevision == revision { unsaved = false }
                 status = savedRevision == revision ? "Saved locally to SQLite." : "More recent changes remain unsaved."
                 if savedRevision == revision { afterSaved?() }
             } catch { status = error.localizedDescription }
@@ -373,6 +382,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
                     automaticSlugs.subtract(nodes.keys)
                     savedHomePageID = savedHome
                     savedProject = projectData
+                    if savedRevision == revision { unsaved = false }
                 }
                 let directory = try await Task.detached {
                     guard let output = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -586,7 +596,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
                 catalog = try JSONDecoder().decode(Catalog.self, from: catalogData)
                 savedProject = data; publishedProject = published
                 savedNodes = try snapshot(); savedHomePageID = homePageID
-                automaticSlugs.removeAll(); revision += 1; restoreRevision += 1
+                automaticSlugs.removeAll(); revision += 1; restoreRevision += 1; unsaved = false
                 status = "Database, media and customizations restored. Hosting credentials unchanged."
             } catch { hostingFailure(error, retry: .restoreBackup(backup)) }
         }
@@ -642,7 +652,20 @@ struct EditorView: View {
         .id(model.restoreRevision)
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack {
+                Menu { Button("Add page") { model.addNode(news: false) }; Button("Add news") { model.addNode(news: true) } } label: {
+                    Label("Add", systemImage: "plus")
+                }
+                .buttonStyle(.bordered).controlSize(.small)
+                .disabled(!model.ready || model.busy)
                 Spacer()
+                if model.unsaved {
+                    Button { model.save() } label: { Label("Save", systemImage: "circle.fill") }
+                        .buttonStyle(.borderedProminent).tint(.red).controlSize(.small)
+                        .disabled(!model.ready || model.busy)
+                } else {
+                    Button("Save") { model.save() }.buttonStyle(.bordered).controlSize(.small)
+                        .disabled(!model.ready || model.busy)
+                }
                 Button { model.confirmingPublish = true } label: { Label("Publish", systemImage: "icloud.and.arrow.up") }
                     .buttonStyle(.borderedProminent).controlSize(.small)
                     .disabled(!model.ready || model.busy)
@@ -708,16 +731,10 @@ struct EditorView: View {
                     else { model.pages.move(fromOffsets: source, toOffset: destination) }
                     model.changed()
                 }
-                Button(ui(isNews ? "Add news" : "Add page")) {
-                    let node = model.newNode(isNews ? .news : .page, siblings: isNews ? model.news : model.pages, rootPage: !isNews)
-                    if isNews { model.news.append(node) } else { model.pages.append(node) }
-                    model.changed()
-                }
             }
             .navigationTitle(ui(isNews ? "News" : "Pages"))
             .toolbar {
                 EditButton()
-                Button("Save") { model.save() }.disabled(!model.ready || model.busy)
                 Button("Export") { model.site(nil, export: true) }.disabled(!model.ready || model.busy)
             }
         }
@@ -988,7 +1005,6 @@ private struct NativeContentForm: View {
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 EditButton()
-                Button("Save") { model.save() }.disabled(!model.ready || model.busy)
             }
         }
     }

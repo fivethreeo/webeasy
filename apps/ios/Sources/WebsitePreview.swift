@@ -53,6 +53,27 @@ struct WebsitePreview: UIViewRepresentable {
                 + "<h3>Preview failed</h3><p>\(message)</p>", baseURL: nil)
         }
 
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            // Temporary diagnostics for the blank-preview investigation.
+            let script = """
+            (() => { const b = document.body, c = getComputedStyle(b); return [location.pathname.split('/').slice(-3).join('/'),
+            'text=' + b.innerText.length, 'win=' + innerWidth + 'x' + innerHeight, 'scroll=' + document.documentElement.scrollHeight,
+            'color=' + c.color, 'bg=' + c.backgroundColor, 'sheets=' + document.styleSheets.length,
+            'imgs=' + [...document.images].filter(i => i.complete && i.naturalWidth).length + '/' + document.images.length].join(' | ') })()
+            """
+            webView.evaluateJavaScript(script) { result, error in
+                let text = (result as? String) ?? error?.localizedDescription ?? "no result"
+                let tag = 4242
+                let label = (webView.viewWithTag(tag) as? UILabel) ?? UILabel()
+                label.tag = tag; label.numberOfLines = 0; label.text = text
+                label.font = .monospacedSystemFont(ofSize: 10, weight: .regular)
+                label.backgroundColor = .yellow; label.textColor = .black
+                label.frame = CGRect(x: 0, y: webView.bounds.height - 80, width: webView.bounds.width, height: 80)
+                label.autoresizingMask = [.flexibleWidth, .flexibleTop]
+                if label.superview == nil { webView.addSubview(label) }
+            }
+        }
+
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { show(webView, error) }
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             if (error as NSError).code != NSURLErrorCancelled { show(webView, error) }
