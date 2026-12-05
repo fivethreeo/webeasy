@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -556,8 +557,19 @@ class MainActivity : ComponentActivity() {
         key(revision) {
             LazyColumn(state = listState) {
                 if (tab == 1) item { OutlinedButton(onClick = { generate(true, path = "news/index.html") }) { Text(ui("Latest three news items")) } }
-                items(records.size, key = { records[it].getString("id") }) { index ->
-                    RowEntry(records[index], project!!.getJSONArray(listKey), index, if (tab == 0) "page" else "news")
+                val rows = ArrayList<PageRow>()
+                fun collect(collection: JSONArray, depth: Int, prefix: String) {
+                    for (index in 0 until collection.length()) {
+                        val record = collection.getJSONObject(index)
+                        val path = prefix + record.optString("slug")
+                        rows.add(PageRow(record, collection, index, depth, path))
+                        if (tab == 0) collect(array(record, "children"), depth + 1, "$path/")
+                    }
+                }
+                project?.optJSONArray(listKey)?.let { collect(it, 0, "") }
+                items(rows.size, key = { rows[it].record.getString("id") }) { index ->
+                    val row = rows[index]
+                    RowEntry(row.record, row.collection, row.index, if (tab == 0) "page" else "news", row.depth, if (tab == 0) row.path else null)
                 }
             }
         }
@@ -965,9 +977,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private class PageRow(val record: JSONObject, val collection: JSONArray, val index: Int, val depth: Int, val path: String)
+
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    private fun RowEntry(record: JSONObject, collection: JSONArray, index: Int, kind: String) {
+    private fun RowEntry(record: JSONObject, collection: JSONArray, index: Int, kind: String, depth: Int = 0, path: String? = null) {
         var confirmRemove by remember(record.getString("id")) { mutableStateOf(false) }
         val label = if (kind == "page") record.optString("menuTitle", "Page")
             else record.optString("title").ifEmpty { record.optString("heading").ifEmpty { "Aside" } }
@@ -975,20 +989,20 @@ class MainActivity : ComponentActivity() {
             title = { Text(ui("Remove this item?")) }, text = { Text(label) },
             confirmButton = { Button(onClick = { confirmRemove = false; collection.remove(index); changed() }) { Text(ui("Remove")) } },
             dismissButton = { OutlinedButton(onClick = { confirmRemove = false }) { Text(ui("Cancel")) } })
-        Column {
-            ListItem(headlineContent = { Text(if (kind == "page") record.optString("menuTitle", "Page")
-                else record.optString("title").ifEmpty { record.optString("heading").ifEmpty { "Aside" } }) },
-                modifier = Modifier.clickable { screens.add(Screen(kind, record)) })
-            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { confirmRemove = true }) { Text(ui("Remove")) }
-                OutlinedButton(onClick = {
-                    if (index > 0) {
-                        val previous = collection.getJSONObject(index - 1)
-                        collection.put(index - 1, record); collection.put(index, previous); changed()
-                    }
-                }, enabled = index > 0) { Text(ui("Move up")) }
+        Row(Modifier.fillMaxWidth().clickable { screens.add(Screen(kind, record)) }
+            .padding(start = 16.dp + 24.dp * depth, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (path != null) Text(path, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            TextButton(onClick = { confirmRemove = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(ui("Remove")) }
+            TextButton(onClick = {
+                if (index > 0) {
+                    val previous = collection.getJSONObject(index - 1)
+                    collection.put(index - 1, record); collection.put(index, previous); changed()
+                }
+            }, enabled = index > 0, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(ui("Move up")) }
         }
     }
 

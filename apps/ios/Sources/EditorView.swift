@@ -691,28 +691,57 @@ struct EditorView: View {
         }
     }
 
+    private struct PageRow: Identifiable {
+        let node: ContentNode, depth: Int, path: String
+        var id: String { node.id }
+    }
+
+    private func pageRows(_ nodes: [ContentNode], depth: Int, prefix: String) -> [PageRow] {
+        nodes.flatMap { node -> [PageRow] in
+            let path = prefix + (node.fields["slug"] ?? "")
+            return [PageRow(node: node, depth: depth, path: path)] + pageRows(node.children, depth: depth + 1, prefix: path + "/")
+        }
+    }
+
     private func contentList(news isNews: Bool) -> some View {
         NavigationStack {
             List {
                 Text(ui(model.status))
                 if isNews { Button("Latest three news items") { model.site("news/index.html", export: false) } }
-                ForEach(isNews ? model.news : model.pages) { node in
-                    NavigationLink(node.fields["menuTitle"].flatMap { isNews ? nil : $0 } ?? node.fields["title"] ?? "Untitled") {
-                        NativeContentForm(node: node, kind: isNews ? .news : .page, model: model)
+                if isNews {
+                    ForEach(model.news) { node in
+                        NavigationLink(node.fields["title"] ?? "Untitled") {
+                            NativeContentForm(node: node, kind: .news, model: model)
+                        }
                     }
-                }
-                .onDelete { offsets in
-                    if isNews { model.news.remove(atOffsets: offsets) } else { model.pages.remove(atOffsets: offsets) }
-                    model.changed()
-                }
-                .onMove { source, destination in
-                    if isNews { model.news.move(fromOffsets: source, toOffset: destination) }
-                    else { model.pages.move(fromOffsets: source, toOffset: destination) }
-                    model.changed()
+                    .onDelete { offsets in model.news.remove(atOffsets: offsets); model.changed() }
+                    .onMove { source, destination in model.news.move(fromOffsets: source, toOffset: destination); model.changed() }
+                } else {
+                    let rows = pageRows(model.pages, depth: 0, prefix: "")
+                    ForEach(rows) { row in
+                        NavigationLink {
+                            NativeContentForm(node: row.node, kind: .page, model: model)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.node.fields["menuTitle"] ?? row.node.fields["title"] ?? "Untitled")
+                                Text(row.path).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .padding(.leading, CGFloat(row.depth) * 20)
+                        }
+                    }
+                    .onDelete { offsets in
+                        let ids = Set(offsets.map { rows[$0].node.id })
+                        func prune(_ nodes: inout [ContentNode]) {
+                            nodes.removeAll { ids.contains($0.id) }
+                            for node in nodes { prune(&node.children) }
+                        }
+                        prune(&model.pages)
+                        model.changed()
+                    }
                 }
             }
             .navigationTitle(ui(isNews ? "News" : "Pages"))
-.globalActions(model)
+            .globalActions(model)
             .toolbar {
                 Button("Export") { model.site(nil, export: true) }.disabled(!model.ready || model.busy)
             }
@@ -742,7 +771,7 @@ struct EditorView: View {
                 }
             }
             .navigationTitle("Settings")
-.globalActions(model)
+            .globalActions(model)
         }
     }
 
@@ -766,7 +795,7 @@ struct EditorView: View {
             }
         }
         .navigationTitle(title)
-.globalActions(model)
+            .globalActions(model)
     }
 
     private func customizations() -> some View {
@@ -800,7 +829,7 @@ struct EditorView: View {
             if model.busy { ProgressView() }
         }
         .navigationTitle("Database and media backups")
-.globalActions(model)
+            .globalActions(model)
         .onChange(of: model.backupDirectory) { _, _ in selectedBackup = nil }
         .onAppear { if model.hasHosting && !model.backupDirectory.isEmpty { model.refreshBackups() } }
     }
@@ -936,7 +965,7 @@ private struct NativeContentForm: View {
             Text(ui(model.status))
         }
         .navigationTitle(node.fields[kind == .page || kind == .news ? "title" : "heading"] ?? "Content")
-.globalActions(model)
+            .globalActions(model)
         .navigationBarBackButtonHidden(true)
         .alert("Save changes?", isPresented: $confirmingBack) {
             Button("Save") { model.save(afterSaved: { dismiss() }) }
