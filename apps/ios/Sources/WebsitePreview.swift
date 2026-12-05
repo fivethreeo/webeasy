@@ -33,6 +33,18 @@ struct WebsitePreview: UIViewRepresentable {
         var loadedPath: String?
         var homePath = "index.html"
 
+        private func show(_ webView: WKWebView, _ error: Error) {
+            let message = error.localizedDescription
+                .replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            webView.loadHTMLString("<meta name=viewport content='width=device-width'><body style='font:16px -apple-system;padding:24px'>"
+                + "<h3>Preview failed</h3><p>\(message)</p>", baseURL: nil)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { show(webView, error) }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { show(webView, error) }
+        }
+
         func webView(
             _ webView: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction,
