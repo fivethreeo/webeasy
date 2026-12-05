@@ -140,3 +140,12 @@ test("home rewrites touch only anchors and preserve text/title and safe escaping
   const sameHome = "<p><a href='/#section'>It&nbsp;works</a></p>";
   assert.equal(c("rich", sameHome, "/"), sameHome);
 });
+
+test("only a lone blank paragraph is discarded at render time", () => {
+  for (const html of ["<p></p>", "<p><br></p>", "\n<p>\u2003&nbsp;<br> \n<br></p>\n"]) {
+    assert.equal(c("rich", html, "./"), "");
+  }
+  for (const html of ["<p>Text<br></p>", "<p></p><p><br></p>", "<p><img src=\"media/photo.jpg\"></p>"]) {
+    assert.equal(c("rich", html, "./"), html);
+  }
+});

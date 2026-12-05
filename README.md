@@ -254,6 +254,8 @@ Previews use AndroidX WebKit's local HTTPS asset loader, not unrestricted file U
 
 Android's hosting QR camera uses a full-resolution photo instead of a thumbnail.
 The temporary capture file is deleted after loading the image or cancelling the camera.
+Uninstalling Android removes its Keystore key, so restoring app files alone does
+not restore hosting credentials. Import the hosting setup QR again to re-pair.
 
 ## Current boundaries
 

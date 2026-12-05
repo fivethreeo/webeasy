@@ -125,6 +125,8 @@ export function sortedNews(news) {
 
 const href = (route) => route.replace(/^\//, "");
 function rich(html, homeHref) {
+  // Sanitizers serialize nonbreaking spaces as &nbsp;.
+  if (/^(?:\s|&nbsp;)*<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>(?:\s|&nbsp;)*$/i.test(html ?? "")) return "";
   // Sanitized rich text has quoted attributes; consume whole attributes, including titles.
   const content = homeHref ? html.replace(/<a\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi, (tag) =>
     tag.replace(/(\s+)([\w:-]+)(\s*=\s*)(["'])([\s\S]*?)\4/g, (attribute, space, name, equals, quote, value) => {

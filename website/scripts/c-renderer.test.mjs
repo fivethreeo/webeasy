@@ -78,6 +78,24 @@ test("native C and WASM produce identical complete websites without changing pro
   assert.equal(JSON.stringify(project), before);
 });
 
+test("blank rich-text paragraphs disappear from generated HTML without changing stored content", async () => {
+  const catalog = await loadCatalog(path.join(root, "website/src"));
+  const project = await loadProject(path.join(root, "website/src"));
+  const page = project.pages.find(page => page.id === project.homePageId) ?? project.pages[0];
+  page.content = "<p>\u2003&nbsp;<br></p>";
+  project.news[0].shortContent = "<p><br></p>";
+
+  const compiled = compileRequest({ project, catalog });
+  assert.equal(compiled.project.pages.find(item => item.id === page.id).content, page.content);
+  assert.equal(compiled.project.news.find(item => item.id === project.news[0].id).shortContent, "<p><br></p>");
+  assert.deepEqual(compiled.files, renderSite(project, catalog));
+  const homepage = compiled.files.find(file => file.path === "index.html").html;
+  const news = compiled.files.find(file => file.path === "news/index.html").html;
+  assert.ok(!homepage.includes(page.content));
+  assert.ok(!news.includes("<p><br></p>"));
+  assert.ok(!news.includes('<div class="stack rich-content"></div>'));
+});
+
 test("landing covers contain one image and a title/subtitle jumbotron; regular pages end with author/date", async () => {
   const catalog = await loadCatalog(path.join(root, "website/src"));
   const project = await loadProject(path.join(root, "website/src"));

@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONObject
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -14,14 +15,16 @@ import javax.crypto.spec.GCMParameterSpec
 class HostingCredentials(context: Context) {
     private val preferences = context.getSharedPreferences("hosting", Context.MODE_PRIVATE)
     private val alias = "webeasy.hosting"
-    private fun key(): SecretKey {
-        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(alias, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+
+    private fun existingKey(): SecretKey? =
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(alias, null) as? SecretKey
+
+    private fun createKey(): SecretKey =
+        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
             init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
-    }
+
     fun save(connection: JSONObject) {
         val previous = load()
         if (previous != null && connection.optString("protocol") == previous.optString("protocol") &&
@@ -37,7 +40,9 @@ class HostingCredentials(context: Context) {
             previous.has("_hostKeyFingerprint")) {
             connection.put("_hostKeyFingerprint", previous.getString("_hostKeyFingerprint"))
         }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, existingKey() ?: createKey())
+        }
         val encrypted = cipher.doFinal(connection.toString().toByteArray(Charsets.UTF_8))
         check(preferences.edit()
             .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
@@ -46,10 +51,14 @@ class HostingCredentials(context: Context) {
     fun load(): JSONObject? {
         val data = preferences.getString("data", null) ?: return null
         val iv = preferences.getString("iv", null) ?: return null
+        val key = existingKey() ?: return null
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
         }
-        return JSONObject(String(cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)), Charsets.UTF_8))
+        // Restored preferences may still contain ciphertext from a previous installation.
+        val plaintext = try { cipher.doFinal(Base64.decode(data, Base64.NO_WRAP)) }
+            catch (_: AEADBadTagException) { return null }
+        return JSONObject(String(plaintext, Charsets.UTF_8))
     }
     fun remove() {
         check(preferences.edit().clear().commit())

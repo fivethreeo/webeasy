@@ -735,11 +735,35 @@ static int rewrite_home(Node *root, const char *home, int *changed)
     return 1;
 }
 
+static int blank_text(const Node *node)
+{
+    if (node->type != LXB_DOM_NODE_TYPE_TEXT) return 0;
+    const lxb_dom_character_data_t *data = lxb_dom_interface_character_data(node);
+    return !has_text(data->data.data, data->data.length);
+}
+
+/* True for a lone empty <p>, optionally holding only <br>s: an unfilled field. */
+static int blank_paragraph(const Node *root)
+{
+    const Node *paragraph = NULL;
+    for (const Node *node = root->first_child; node; node = node->next) {
+        if (blank_text(node)) continue;
+        if (paragraph || node->type != LXB_DOM_NODE_TYPE_ELEMENT ||
+            node->local_name != LXB_TAG_P) return 0;
+        paragraph = node;
+    }
+    if (!paragraph) return 0;
+    for (const Node *node = paragraph->first_child; node; node = node->next)
+        if (!blank_text(node) &&
+            (node->type != LXB_DOM_NODE_TYPE_ELEMENT || node->local_name != LXB_TAG_BR ||
+             node->first_child)) return 0;
+    return 1;
+}
+
 char *webeasy_rich(const char *sanitized_html, const char *home_href)
 {
-    /* Sanitization has already happened. Only home-link destinations change
-     * here; if nothing changed, return a copy of the original HTML bytes rather
-     * than serializing and unnecessarily changing its formatting. */
+    /* Sanitization has already happened. Remove blank placeholders and rewrite
+     * home links; otherwise keep the original HTML bytes. */
     if (!sanitized_html) return NULL;
     if (home_href && *home_href && strcmp(home_href, "./") &&
         webeasy_safe_href(home_href) != 1) return NULL;
@@ -747,7 +771,8 @@ char *webeasy_rich(const char *sanitized_html, const char *home_href)
     if (!parse_dom(&dom, sanitized_html)) return NULL;
     char *result = NULL;
     int changed = 0;
-    if (!home_href || !*home_href)
+    if (blank_paragraph(dom.root)) result = copy_bytes((const unsigned char *)"", 0);
+    else if (!home_href || !*home_href)
         result = copy_bytes((const unsigned char *)sanitized_html, strlen(sanitized_html));
     else if (rewrite_home(dom.root, home_href, &changed))
         result = changed ? serialize(dom.root) :
