@@ -10,7 +10,7 @@
       "content": "<p>Welcome to <strong>Fjord &amp; Field</strong>, a small collection of coastal places, quiet films and notes from the path.</p><p>Stay for a moment. There is no itinerary to finish.</p>",
       "date": "2026-11-27",
       "coverMediaId": "8ad3da47-1ebd-4008-b494-d85f57d58493",
-      "coverAlt": "An original illustration of a quiet fjord in warm morning light.",
+      "coverAlt": "A Norwegian fjord under a broken sky, with lichen-covered rocks in the foreground.",
       "sections": [
         {
           "id": "1e8b2fe3-e8a5-4c10-b598-8523fe3e243c",
@@ -21,7 +21,7 @@
             {
               "id": "344008b5-2247-4e0d-88d4-98d8bb9ec747",
               "heading": "In the field",
-              "content": "<p>Three original landscape illustrations. One short film. A whole site you can make your own.</p>"
+              "content": "<p>Three landscape photographs. One short film. A whole site you can make your own.</p>"
             }
           ]
         },
@@ -29,7 +29,7 @@
           "id": "825cc0cf-d106-414b-98da-8ffc502efd6d",
           "heading": "A moment in motion",
           "subheading": "Eight seconds beside the water.",
-          "content": "<figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/fjord-morning.png\"><source src=\"media/slow-tide.mp4\" type=\"video/mp4\"></video><figcaption>Slow tide. Eight seconds of original landscape artwork, gently in motion. No sound.</figcaption></figure>",
+          "content": "<figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/fjord-morning.jpg\"><source src=\"media/slow-tide.mp4\" type=\"video/mp4\"></video><figcaption>Slow tide. Six seconds of a tide coming in. Film: Pansosh, CC0, via Wikimedia Commons. No sound.</figcaption></figure>",
           "asides": []
         }
       ],
@@ -47,20 +47,20 @@
       "content": "<p>A fjord in the morning, a path through the trees, an island after the sun has slipped away. These are beginnings, not destinations.</p><p><a href=\"places/woodland-path/\">Read the woodland field guide</a>.</p>",
       "date": "2026-11-27",
       "coverMediaId": "cb0ca206-af63-4039-857c-960f738e6c3c",
-      "coverAlt": "An original illustration of an island lighthouse at sunset.",
+      "coverAlt": "Northern lights glowing green and violet above a quiet bay in the Lofoten islands.",
       "sections": [
         {
           "id": "0fc1bc31-8401-4cda-9bed-2cf8a7b9c214",
           "heading": "Morning at the fjord",
           "subheading": "Blue-green water and a little golden light.",
-          "content": "<figure class=\"stack\"><img src=\"media/fjord-morning.png\" alt=\"Quiet mountain silhouettes above a blue-green fjord.\" loading=\"lazy\"><figcaption>Fjord morning. Original artwork for this demo.</figcaption></figure><p>The shoreline is a good place to start again. Let the shapes of the hills set the pace.</p>",
+          "content": "<figure class=\"stack\"><img src=\"media/fjord-morning.jpg\" alt=\"A Norwegian fjord under a broken sky, with lichen-covered rocks in the foreground.\" loading=\"lazy\"><figcaption>Fjord morning. Photo: Steinar La Engeland, CC0, via Wikimedia Commons.</figcaption></figure><p>The shoreline is a good place to start again. Let the shapes of the hills set the pace.</p>",
           "asides": []
         },
         {
           "id": "af0e3aa5-a63d-4d27-9bf7-58f7d86c167f",
           "heading": "Into the woodland",
           "subheading": "A path with no hurry.",
-          "content": "<figure class=\"stack\"><img src=\"media/woodland-path.png\" alt=\"A warm ochre path winding between green trees.\" loading=\"lazy\"><figcaption>Woodland path. Original artwork for this demo.</figcaption></figure>",
+          "content": "<figure class=\"stack\"><img src=\"media/woodland-path.jpg\" alt=\"A narrow paved path winding through tall pine trees in autumn.\" loading=\"lazy\"><figcaption>Woodland path. Photo: Josephine Wentholt, CC0, via Wikimedia Commons.</figcaption></figure>",
           "asides": []
         }
       ],
@@ -75,7 +75,7 @@
           "content": "<p>Leave the main road behind. This little trail follows the shape of the hillside, through soft light and dark green trees.</p>",
           "date": "2026-11-27",
           "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
-          "coverAlt": "An original illustration of a winding path among dark green trees.",
+          "coverAlt": "A narrow paved path winding through tall pine trees in autumn.",
           "sections": [
             {
               "id": "5d0935d8-d5e5-4762-a286-ca95e1d91c34",
@@ -97,7 +97,7 @@
       "title": "Slow tide.",
       "menuTitle": "Film",
       "templateId": "reading-page",
-      "content": "<p>A short, silent landscape film. Press play, let the view move a little, and then leave it still again.</p><figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/fjord-morning.png\"><source src=\"media/slow-tide.mp4\" type=\"video/mp4\"></video><figcaption>Slow tide. Eight seconds of original landscape artwork, gently in motion. No sound.</figcaption></figure>",
+      "content": "<p>A short, silent landscape film. Press play, let the view move a little, and then leave it still again.</p><figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/fjord-morning.jpg\"><source src=\"media/slow-tide.mp4\" type=\"video/mp4\"></video><figcaption>Slow tide. Six seconds of a tide coming in. Film: Pansosh, CC0, via Wikimedia Commons. No sound.</figcaption></figure>",
       "date": "2026-11-27",
       "coverMediaId": "",
       "coverAlt": "",
@@ -118,10 +118,10 @@
       "title": "A small space for slower days.",
       "menuTitle": "About",
       "templateId": "reading-page",
-      "content": "<p>Fjord &amp; Field is an editable demonstration website made for Webeasy. Its pages, journal entries and layout choices live in SQLite. The pictures and film travel with the backup.</p><p>The landscapes are original illustrations, not stock photography. There are no accounts, tracking scripts, external fonts or embedded video platforms.</p><p>Change a heading, add a place, replace a picture, or publish the whole collection to your own hosting.</p>",
+      "content": "<p>Fjord &amp; Field is an editable demonstration website made for Webeasy. Its pages, journal entries and layout choices live in SQLite. The pictures and film travel with the backup.</p><p>The photographs and film are CC0 works from Wikimedia Commons: fjord by Steinar La Engeland, woodland path by Josephine Wentholt, northern lights over Lofoten by Johannes Groll, and the tide film by Pansosh. There are no accounts, tracking scripts, external fonts or embedded video platforms.</p><p>Change a heading, add a place, replace a picture, or publish the whole collection to your own hosting.</p>",
       "date": "2026-11-27",
       "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
-      "coverAlt": "An original illustration of a winding path among dark green trees.",
+      "coverAlt": "A narrow paved path winding through tall pine trees in autumn.",
       "sections": [
         {
           "id": "de63cc92-5674-4a24-ba2f-00b567ef7527",
@@ -147,7 +147,7 @@
       "sections": [],
       "asides": [],
       "coverMediaId": "8ad3da47-1ebd-4008-b494-d85f57d58493",
-      "coverAlt": "Original landscape illustration for a morning without a plan."
+      "coverAlt": "A Norwegian fjord under a broken sky, with lichen-covered rocks in the foreground."
     },
     {
       "date": "2026-11-26",
@@ -159,7 +159,7 @@
       "sections": [],
       "asides": [],
       "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
-      "coverAlt": "Original landscape illustration for following the green line."
+      "coverAlt": "A narrow paved path winding through tall pine trees in autumn."
     },
     {
       "date": "2026-11-25",
@@ -171,37 +171,37 @@
       "sections": [],
       "asides": [],
       "coverMediaId": "cb0ca206-af63-4039-857c-960f738e6c3c",
-      "coverAlt": "Original landscape illustration for the island after sunset."
+      "coverAlt": "Northern lights glowing green and violet above a quiet bay in the Lofoten islands."
     }
   ],
   "media": [
     {
       "id": "8ad3da47-1ebd-4008-b494-d85f57d58493",
-      "filename": "fjord-morning.png",
-      "mimeType": "image/png",
-      "originalName": "fjord-morning.png",
-      "size": 53512
+      "filename": "fjord-morning.jpg",
+      "mimeType": "image/jpeg",
+      "originalName": "fjord-morning.jpg",
+      "size": 315527
     },
     {
       "id": "cb0ca206-af63-4039-857c-960f738e6c3c",
-      "filename": "island-evening.png",
-      "mimeType": "image/png",
-      "originalName": "island-evening.png",
-      "size": 55944
+      "filename": "island-evening.jpg",
+      "mimeType": "image/jpeg",
+      "originalName": "island-evening.jpg",
+      "size": 136017
     },
     {
       "id": "83e85a6d-bfbd-46b0-93d8-19facddd2787",
       "filename": "slow-tide.mp4",
       "mimeType": "video/mp4",
       "originalName": "slow-tide.mp4",
-      "size": 280822
+      "size": 954946
     },
     {
       "id": "4af27449-e3a9-48bd-9919-529393f4bff8",
-      "filename": "woodland-path.png",
-      "mimeType": "image/png",
-      "originalName": "woodland-path.png",
-      "size": 67909
+      "filename": "woodland-path.jpg",
+      "mimeType": "image/jpeg",
+      "originalName": "woodland-path.jpg",
+      "size": 417875
     }
   ],
   "homePageId": "1a051add-64c4-481c-b489-237aa50ec186"
