@@ -645,41 +645,13 @@ struct EditorView: View {
         tabs
     }
 
-    // Below the navigation bar so Back stays at the top; sits above the tab bar on every pushed screen too.
-    private func withActions<Content: View>(_ content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
-    }
-
-    private var actionBar: some View {
-        HStack {
-                Menu { Button("Add page") { model.addNode(news: false) }; Button("Add news") { model.addNode(news: true) } } label: {
-                    Label("Add", systemImage: "plus")
-                }
-                .buttonStyle(.bordered).controlSize(.small)
-                .disabled(!model.ready || model.busy)
-                Spacer()
-                if model.unsaved {
-                    Button { model.save() } label: { Label("Save", systemImage: "circle.fill") }
-                        .buttonStyle(.borderedProminent).tint(.red).controlSize(.small)
-                        .disabled(!model.ready || model.busy)
-                } else {
-                    Button("Save") { model.save() }.buttonStyle(.borderedProminent).tint(.gray).controlSize(.small)
-                        .disabled(!model.ready || model.busy)
-                }
-                Button { model.confirmingPublish = true } label: { Label("Publish", systemImage: "icloud.and.arrow.up") }
-                    .buttonStyle(.borderedProminent).controlSize(.small)
-                    .disabled(!model.ready || model.busy)
-            }
-            .padding(.horizontal).padding(.vertical, 6).background(.bar)
-    }
-
     private var tabs: some View {
         TabView {
-            withActions(contentList(news: false)).tabItem { Label("Pages", systemImage: "doc") }
-            withActions(contentList(news: true)).tabItem { Label("News", systemImage: "newspaper") }
-            withActions(settings()).tabItem { Label("Settings", systemImage: "gearshape") }
-            withActions(ChangesView(model: model)).tabItem { Label("Changes", systemImage: "list.bullet.rectangle") }
-            withActions(HostingView(model: model)).tabItem { Label("Hosting", systemImage: "network") }
+            contentList(news: false).tabItem { Label("Pages", systemImage: "doc") }
+            contentList(news: true).tabItem { Label("News", systemImage: "newspaper") }
+            settings().tabItem { Label("Settings", systemImage: "gearshape") }
+            ChangesView(model: model).tabItem { Label("Changes", systemImage: "list.bullet.rectangle") }
+            HostingView(model: model).tabItem { Label("Hosting", systemImage: "network") }
         }
         .id(model.restoreRevision)
         .alert(model.hasHosting ? "Publish website?" : "No hosting added", isPresented: $model.confirmingPublish) {
@@ -740,6 +712,7 @@ struct EditorView: View {
                 }
             }
             .navigationTitle(ui(isNews ? "News" : "Pages"))
+.globalActions(model)
             .toolbar {
                 Button("Export") { model.site(nil, export: true) }.disabled(!model.ready || model.busy)
             }
@@ -769,6 +742,7 @@ struct EditorView: View {
                 }
             }
             .navigationTitle("Settings")
+.globalActions(model)
         }
     }
 
@@ -792,6 +766,7 @@ struct EditorView: View {
             }
         }
         .navigationTitle(title)
+.globalActions(model)
     }
 
     private func customizations() -> some View {
@@ -804,7 +779,7 @@ struct EditorView: View {
                 .disabled(!model.advancedUI || !model.ready || model.busy || !model.hasHosting)
             Text("Normal website publishing exports required assets, not editable template-source copies.")
             if model.busy { ProgressView() }
-        }.navigationTitle("Website customization")
+        }.navigationTitle("Website customization").globalActions(model)
     }
 
     private func backups() -> some View {
@@ -825,6 +800,7 @@ struct EditorView: View {
             if model.busy { ProgressView() }
         }
         .navigationTitle("Database and media backups")
+.globalActions(model)
         .onChange(of: model.backupDirectory) { _, _ in selectedBackup = nil }
         .onAppear { if model.hasHosting && !model.backupDirectory.isEmpty { model.refreshBackups() } }
     }
@@ -960,6 +936,7 @@ private struct NativeContentForm: View {
             Text(ui(model.status))
         }
         .navigationTitle(node.fields[kind == .page || kind == .news ? "title" : "heading"] ?? "Content")
+.globalActions(model)
         .navigationBarBackButtonHidden(true)
         .alert("Save changes?", isPresented: $confirmingBack) {
             Button("Save") { model.save(afterSaved: { dismiss() }) }
@@ -1035,7 +1012,6 @@ private struct ExportFolder: UIViewControllerRepresentable {
 private struct PreviewSheet: View {
     let item: NativePreview
     let done: () -> Void
-    @State private var diagnostics = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1045,11 +1021,34 @@ private struct PreviewSheet: View {
                 Button("Done", action: done).buttonStyle(.borderedProminent)
             }
             .padding(.horizontal).padding(.vertical, 10).background(.bar)
-            WebsitePreview(path: item.path, resourceRoot: item.root) { diagnostics = $0 }
-            if !diagnostics.isEmpty {
-                Text(diagnostics).font(.system(size: 10, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(6).background(Color.yellow).foregroundStyle(.black)
+            WebsitePreview(path: item.path, resourceRoot: item.root)
+        }
+    }
+}
+
+private struct GlobalActions: ViewModifier {
+    @ObservedObject var model: NativeEditorModel
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu {
+                    Button("Add page") { model.addNode(news: false) }
+                    Button("Add news") { model.addNode(news: true) }
+                } label: { Label("Add", systemImage: "plus") }
+                    .disabled(!model.ready || model.busy)
+                Button { model.save() } label: {
+                    Label("Save", systemImage: model.unsaved ? "square.and.arrow.down.fill" : "square.and.arrow.down")
+                }
+                .tint(model.unsaved ? .red : nil)
+                .disabled(!model.ready || model.busy)
+                Button { model.confirmingPublish = true } label: { Label("Publish", systemImage: "icloud.and.arrow.up") }
+                    .disabled(!model.ready || model.busy)
             }
         }
     }
+}
+
+extension View {
+    func globalActions(_ model: NativeEditorModel) -> some View { modifier(GlobalActions(model: model)) }
 }

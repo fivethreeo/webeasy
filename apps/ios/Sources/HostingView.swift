@@ -158,6 +158,7 @@ struct HostingView: View {
                 Text("Credentials and trusted SFTP keys are kept in Keychain. FTPS validates the server certificate; SFTP requires a trusted server key.")
             }
             .navigationTitle("Hosting")
+.globalActions(model)
             .task {
                 if let data = HostingCredentials.load(),
                    let destination = try? JSONDecoder().decode(HostingDestination.self, from: data) {

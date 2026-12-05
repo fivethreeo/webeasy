@@ -71,6 +71,7 @@ struct ChangesView: View {
                 }
             }
             .navigationTitle("Show changes")
+.globalActions(model)
             .task(id: "\(published)-\(model.busy)-\(model.ready)") { await loadChanges() }
         }
     }

@@ -4,7 +4,6 @@ import WebKit
 struct WebsitePreview: UIViewRepresentable {
     let path: String
     var resourceRoot: URL? = nil
-    var diagnostics: ((String) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -28,11 +27,9 @@ struct WebsitePreview: UIViewRepresentable {
         // standardizedFileURL would strip /private again, so resolve the file itself with realpath.
         let url = Self.realURL(root.appendingPathComponent(path))
         guard url.path.hasPrefix(root.path + "/") else {
-            diagnostics?("Preview path outside root: \(url.path) not in \(root.path)")
             return
         }
         context.coordinator.root = root
-        context.coordinator.diagnostics = diagnostics
         context.coordinator.homePath = resourceRoot == nil ? "home.html" : "index.html"
         if context.coordinator.loadedPath != path {
             context.coordinator.loadedPath = path
@@ -51,26 +48,12 @@ struct WebsitePreview: UIViewRepresentable {
         var root: URL?
         var loadedPath: String?
         var homePath = "index.html"
-        var diagnostics: ((String) -> Void)?
 
         private func show(_ webView: WKWebView, _ error: Error) {
             let message = error.localizedDescription
                 .replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             webView.loadHTMLString("<meta name=viewport content='width=device-width'><body style='font:16px -apple-system;padding:24px'>"
                 + "<h3>Preview failed</h3><p>\(message)</p>", baseURL: nil)
-        }
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            // Temporary diagnostics for the blank-preview investigation.
-            let script = """
-            (() => { const b = document.body, c = getComputedStyle(b); return [location.pathname.split('/').slice(-3).join('/'),
-            'text=' + b.innerText.length, 'win=' + innerWidth + 'x' + innerHeight, 'scroll=' + document.documentElement.scrollHeight,
-            'color=' + c.color, 'bg=' + c.backgroundColor, 'sheets=' + document.styleSheets.length,
-            'imgs=' + [...document.images].filter(i => i.complete && i.naturalWidth).length + '/' + document.images.length].join(' | ') })()
-            """
-            webView.evaluateJavaScript(script) { [weak self] result, error in
-                self?.diagnostics?((result as? String) ?? error?.localizedDescription ?? "no result")
-            }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { show(webView, error) }
