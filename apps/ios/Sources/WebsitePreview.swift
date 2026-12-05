@@ -4,6 +4,7 @@ import WebKit
 struct WebsitePreview: UIViewRepresentable {
     let path: String
     var resourceRoot: URL? = nil
+    var diagnostics: ((String) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -27,6 +28,7 @@ struct WebsitePreview: UIViewRepresentable {
         let url = root.appendingPathComponent(path).standardizedFileURL
         guard url.path.hasPrefix(root.path + "/") else { return }
         context.coordinator.root = root
+        context.coordinator.diagnostics = diagnostics
         context.coordinator.homePath = resourceRoot == nil ? "home.html" : "index.html"
         if context.coordinator.loadedPath != path {
             context.coordinator.loadedPath = path
@@ -45,6 +47,7 @@ struct WebsitePreview: UIViewRepresentable {
         var root: URL?
         var loadedPath: String?
         var homePath = "index.html"
+        var diagnostics: ((String) -> Void)?
 
         private func show(_ webView: WKWebView, _ error: Error) {
             let message = error.localizedDescription
@@ -61,16 +64,8 @@ struct WebsitePreview: UIViewRepresentable {
             'color=' + c.color, 'bg=' + c.backgroundColor, 'sheets=' + document.styleSheets.length,
             'imgs=' + [...document.images].filter(i => i.complete && i.naturalWidth).length + '/' + document.images.length].join(' | ') })()
             """
-            webView.evaluateJavaScript(script) { result, error in
-                let text = (result as? String) ?? error?.localizedDescription ?? "no result"
-                let tag = 4242
-                let label = (webView.viewWithTag(tag) as? UILabel) ?? UILabel()
-                label.tag = tag; label.numberOfLines = 0; label.text = text
-                label.font = .monospacedSystemFont(ofSize: 10, weight: .regular)
-                label.backgroundColor = .yellow; label.textColor = .black
-                label.frame = CGRect(x: 0, y: webView.bounds.height - 80, width: webView.bounds.width, height: 80)
-                label.autoresizingMask = [.flexibleWidth, .flexibleTopMargin]
-                if label.superview == nil { webView.addSubview(label) }
+            webView.evaluateJavaScript(script) { [weak self] result, error in
+                self?.diagnostics?((result as? String) ?? error?.localizedDescription ?? "no result")
             }
         }
 

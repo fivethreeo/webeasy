@@ -696,10 +696,7 @@ struct EditorView: View {
                 ExportFolder(directory: item.root, finished: { model.preview = nil })
                     .onDisappear { try? FileManager.default.removeItem(at: item.root) }
             } else {
-                NavigationStack {
-                    WebsitePreview(path: item.path, resourceRoot: item.root)
-                        .toolbar { Button("Done") { model.preview = nil } }
-                }
+                PreviewSheet(item: item) { model.preview = nil }
                 .onDisappear { if item.temporary { try? FileManager.default.removeItem(at: item.root) } }
             }
         }
@@ -1026,5 +1023,27 @@ private struct ExportFolder: UIViewControllerRepresentable {
         init(_ finished: @escaping () -> Void) { self.finished = finished }
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finished() }
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finished() }
+    }
+}
+
+private struct PreviewSheet: View {
+    let item: NativePreview
+    let done: () -> Void
+    @State private var diagnostics = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Preview").font(.headline)
+                Spacer()
+                Button("Done", action: done).buttonStyle(.borderedProminent)
+            }
+            .padding(.horizontal).padding(.vertical, 10).background(.bar)
+            WebsitePreview(path: item.path, resourceRoot: item.root) { diagnostics = $0 }
+            if !diagnostics.isEmpty {
+                Text(diagnostics).font(.system(size: 10, design: .monospaced)).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(6).background(Color.yellow).foregroundStyle(.black)
+            }
+        }
     }
 }
