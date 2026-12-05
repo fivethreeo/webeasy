@@ -16,15 +16,23 @@ struct WebsitePreview: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
-        guard let root = resourceRoot ?? Bundle.main.url(forResource: "Website", withExtension: nil) else { return }
+        guard let base = resourceRoot ?? Bundle.main.url(forResource: "Website", withExtension: nil) else { return }
+        // WebKit checks the real path (/private/var/...), which Foundation's resolvingSymlinksInPath strips back to /var.
+        let root = Self.realURL(base)
         let url = root.appendingPathComponent(path).standardizedFileURL
-        guard url.resolvingSymlinksInPath().path.hasPrefix(root.resolvingSymlinksInPath().path + "/") else { return }
-        context.coordinator.root = root.resolvingSymlinksInPath()
+        guard url.path.hasPrefix(root.path + "/") else { return }
+        context.coordinator.root = root
         context.coordinator.homePath = resourceRoot == nil ? "home.html" : "index.html"
         if context.coordinator.loadedPath != path {
             context.coordinator.loadedPath = path
             view.loadFileURL(url, allowingReadAccessTo: root)
         }
+    }
+
+    static func realURL(_ url: URL) -> URL {
+        guard let resolved = realpath(url.path, nil) else { return url.standardizedFileURL }
+        defer { free(resolved) }
+        return URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
     }
 
     @MainActor
@@ -63,13 +71,13 @@ struct WebsitePreview: UIViewRepresentable {
                     return
                 }
             }
-            if url.isFileURL && url.resolvingSymlinksInPath().path == root.path {
+            if url.isFileURL && WebsitePreview.realURL(url).path == root.path {
                 decisionHandler(.cancel)
                 webView.loadFileURL(root.appendingPathComponent(homePath), allowingReadAccessTo: root)
                 return
             }
             guard url.isFileURL,
-                  url.resolvingSymlinksInPath().path.hasPrefix(root.path + "/") else {
+                  WebsitePreview.realURL(url).path.hasPrefix(root.path + "/") else {
                 decisionHandler(.cancel)
                 return
             }
