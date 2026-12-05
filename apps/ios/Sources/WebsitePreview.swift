@@ -25,8 +25,12 @@ struct WebsitePreview: UIViewRepresentable {
         guard let base = resourceRoot ?? Bundle.main.url(forResource: "Website", withExtension: nil) else { return }
         // WebKit checks the real path (/private/var/...), which Foundation's resolvingSymlinksInPath strips back to /var.
         let root = Self.realURL(base)
-        let url = root.appendingPathComponent(path).standardizedFileURL
-        guard url.path.hasPrefix(root.path + "/") else { return }
+        // standardizedFileURL would strip /private again, so resolve the file itself with realpath.
+        let url = Self.realURL(root.appendingPathComponent(path))
+        guard url.path.hasPrefix(root.path + "/") else {
+            diagnostics?("Preview path outside root: \(url.path) not in \(root.path)")
+            return
+        }
         context.coordinator.root = root
         context.coordinator.diagnostics = diagnostics
         context.coordinator.homePath = resourceRoot == nil ? "home.html" : "index.html"
@@ -39,7 +43,7 @@ struct WebsitePreview: UIViewRepresentable {
     static func realURL(_ url: URL) -> URL {
         guard let resolved = realpath(url.path, nil) else { return url.standardizedFileURL }
         defer { free(resolved) }
-        return URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
+        return URL(fileURLWithPath: String(cString: resolved))
     }
 
     @MainActor

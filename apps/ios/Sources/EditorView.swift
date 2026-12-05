@@ -642,16 +642,14 @@ struct EditorView: View {
     @State private var selectedBackup: DirectoryTools.Backup?
 
     var body: some View {
-        TabView {
-            contentList(news: false).tabItem { Label("Pages", systemImage: "doc") }
-            contentList(news: true).tabItem { Label("News", systemImage: "newspaper") }
-            settings().tabItem { Label("Settings", systemImage: "gearshape") }
-            ChangesView(model: model).tabItem { Label("Changes", systemImage: "list.bullet.rectangle") }
-            HostingView(model: model).tabItem { Label("Hosting", systemImage: "network") }
+        VStack(spacing: 0) {
+            actionBar
+            tabs
         }
-        .id(model.restoreRevision)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack {
+    }
+
+    private var actionBar: some View {
+        HStack {
                 Menu { Button("Add page") { model.addNode(news: false) }; Button("Add news") { model.addNode(news: true) } } label: {
                     Label("Add", systemImage: "plus")
                 }
@@ -663,7 +661,7 @@ struct EditorView: View {
                         .buttonStyle(.borderedProminent).tint(.red).controlSize(.small)
                         .disabled(!model.ready || model.busy)
                 } else {
-                    Button("Save") { model.save() }.buttonStyle(.bordered).controlSize(.small)
+                    Button("Save") { model.save() }.buttonStyle(.borderedProminent).tint(.gray).controlSize(.small)
                         .disabled(!model.ready || model.busy)
                 }
                 Button { model.confirmingPublish = true } label: { Label("Publish", systemImage: "icloud.and.arrow.up") }
@@ -671,7 +669,17 @@ struct EditorView: View {
                     .disabled(!model.ready || model.busy)
             }
             .padding(.horizontal).padding(.vertical, 6).background(.bar)
+    }
+
+    private var tabs: some View {
+        TabView {
+            contentList(news: false).tabItem { Label("Pages", systemImage: "doc") }
+            contentList(news: true).tabItem { Label("News", systemImage: "newspaper") }
+            settings().tabItem { Label("Settings", systemImage: "gearshape") }
+            ChangesView(model: model).tabItem { Label("Changes", systemImage: "list.bullet.rectangle") }
+            HostingView(model: model).tabItem { Label("Hosting", systemImage: "network") }
         }
+        .id(model.restoreRevision)
         .alert(model.hasHosting ? "Publish website?" : "No hosting added", isPresented: $model.confirmingPublish) {
             if model.hasHosting {
                 Button("Publish") { model.site(nil, export: false, publish: true) }
