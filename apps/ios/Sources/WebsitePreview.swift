@@ -69,7 +69,7 @@ struct WebsitePreview: UIViewRepresentable {
                 label.font = .monospacedSystemFont(ofSize: 10, weight: .regular)
                 label.backgroundColor = .yellow; label.textColor = .black
                 label.frame = CGRect(x: 0, y: webView.bounds.height - 80, width: webView.bounds.width, height: 80)
-                label.autoresizingMask = [.flexibleWidth, .flexibleTop]
+                label.autoresizingMask = [.flexibleWidth, .flexibleTopMargin]
                 if label.superview == nil { webView.addSubview(label) }
             }
         }
