@@ -430,7 +430,10 @@ In the app's **Hosting** tab, choose **Read QR from picture** to import a saved
 QR or screenshot, or **Take a QR picture** to use the camera. Pictures are decoded
 on-device and never added to website media or uploaded. Credentials are stored in
 iOS Keychain or encrypted with Android Keystore, never in the content database.
-Importing a QR does not connect to the server. Its versioned JSON contract is:
+Importing a QR does not connect to the server. **Enter hosting manually** offers the
+same fields (protocol, host, port, username, password, destination folder) and runs them
+through the same validation. The upload subfolder and public URL prefix are shown only
+in Advanced mode. The QR's versioned JSON contract is:
 
 ```text
 version: 1

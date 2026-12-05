@@ -90,7 +90,7 @@ class ContentStoreTest {
         val project = store.project()
         assertEquals(4, project.getJSONArray("pages").length())
         assertEquals(3, project.getJSONArray("news").length())
-        assertEquals(4, project.getJSONArray("media").length())
+        assertEquals(5, project.getJSONArray("media").length())
         val media = project.getJSONArray("media")
         for (index in 0 until media.length()) {
             val record = media.getJSONObject(index)

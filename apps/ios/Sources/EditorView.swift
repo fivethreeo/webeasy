@@ -58,6 +58,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
     @Published var news: [ContentNode] = []
     @Published var status = "Opening local SQLite project..."
     @Published var ready = false
+    @Published var confirmingPublish = false
     @Published var advancedUI = UserDefaults.standard.bool(forKey: "advancedUI") {
         didSet { UserDefaults.standard.set(advancedUI, forKey: "advancedUI") }
     }
@@ -639,6 +640,27 @@ struct EditorView: View {
             HostingView(model: model).tabItem { Label("Hosting", systemImage: "network") }
         }
         .id(model.restoreRevision)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Spacer()
+                Button { model.confirmingPublish = true } label: { Label("Publish", systemImage: "icloud.and.arrow.up") }
+                    .buttonStyle(.borderedProminent).controlSize(.small)
+                    .disabled(!model.ready || model.busy)
+            }
+            .padding(.horizontal).padding(.vertical, 6).background(.bar)
+        }
+        .alert(model.hasHosting ? "Publish website?" : "No hosting added", isPresented: $model.confirmingPublish) {
+            if model.hasHosting {
+                Button("Publish") { model.site(nil, export: false, publish: true) }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: {
+            Text(model.hasHosting
+                ? "Save and upload the website to your saved destination. Matching files are replaced; unrelated files and old pages are kept. Plain FTP sends your password and content without encryption."
+                : "Add hosting in the Hosting tab first.")
+        }
         .alert("Restore this backup?", isPresented: Binding(get: { selectedBackup != nil },
             set: { if !$0 { selectedBackup = nil } }), presenting: selectedBackup) { backup in
             Button("Restore", role: .destructive) { model.restoreBackup(backup) }
@@ -709,7 +731,7 @@ struct EditorView: View {
                         Text("Simple").tag(false)
                         Text("Advanced").tag(true)
                     }.pickerStyle(.segmented).disabled(model.busy)
-                    Text("Simple hides sections, covers, template loading, and the public URL prefix. Advanced shows all options.")
+                    Text("Simple hides sections, covers, template loading, the upload subfolder, and the public URL prefix. Advanced shows all options.")
                 }
                 Section {
                     NavigationLink("Templates") {

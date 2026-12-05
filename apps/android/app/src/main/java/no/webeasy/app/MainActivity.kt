@@ -21,12 +21,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.text.font.FontFamily
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
     private var project by mutableStateOf<JSONObject?>(null)
     private var catalog by mutableStateOf<JSONObject?>(null)
     private var revision by mutableIntStateOf(0)
+    private var savedMark by mutableIntStateOf(0)
     private var status by mutableStateOf("Opening local SQLite project...")
     private var ready by mutableStateOf(false)
     private var advancedUI by mutableStateOf(false)
@@ -83,6 +86,13 @@ class MainActivity : ComponentActivity() {
     private var hostingDirectory by mutableStateOf("")
     private var publicPathPrefix by mutableStateOf("")
     private var uploadSubfolder by mutableStateOf("")
+    private var manualHosting by mutableStateOf(false)
+    private var manualProtocol by mutableStateOf("sftp")
+    private var manualHost by mutableStateOf("")
+    private var manualPort by mutableStateOf("22")
+    private var manualUsername by mutableStateOf("")
+    private var manualPassword by mutableStateOf("")
+    private var manualDirectory by mutableStateOf("")
     private var savedPublicPathPrefix by mutableStateOf("")
     private var savedUploadSubfolder by mutableStateOf("")
     private var savedContent by mutableStateOf<String?>(null)
@@ -216,7 +226,14 @@ class MainActivity : ComponentActivity() {
         }.addOnFailureListener(this) { hostingStatus = "Cannot read this QR picture." }
             .addOnCompleteListener { scanner.close() }
     }
-    private fun importHostingQR(code: String) {
+    private fun saveManualHosting() {
+        val connection = JSONObject().put("protocol", manualProtocol).put("host", manualHost).put("port", manualPort.trim().toIntOrNull() ?: 0)
+            .put("username", manualUsername).put("password", manualPassword).put("directory", manualDirectory)
+        importHostingQR(JSONObject().put("version", 1).put("kind", "webeasy-publish").put("connection", connection).toString()) {
+            manualPassword = ""; manualHosting = false
+        }
+    }
+    private fun importHostingQR(code: String, onSaved: () -> Unit = {}) {
         if (!ready) { hostingStatus = "Wait for the app to finish opening, then try again."; return }
         generator.evaluateJavascript("window.WebeasyGenerator.readConnection(${JSONObject.quote(code)})") { serialized ->
             val output = runCatching { JSONObject(JSONTokener(serialized).nextValue() as String) }.getOrNull()
@@ -227,6 +244,7 @@ class MainActivity : ComponentActivity() {
                     onSuccess = { runOnUiThread {
                         loadPublishingSettings(connection)
                         hostingStatus = "Hosting added successfully."
+                        onSaved()
                     } },
                     onFailure = { runOnUiThread { hostingStatus = "Cannot save hosting securely." } })
             }
@@ -319,11 +337,35 @@ class MainActivity : ComponentActivity() {
                             navigationIcon = { if (screens.isNotEmpty()) OutlinedButton(onClick = ::back,
                                 contentPadding = PaddingValues(horizontal = 12.dp)) { Text(getString(R.string.back)) } },
                             actions = {
-                                Button(onClick = { generate(false) }, enabled = ready && !busy && project != null,
+                                var addMenu by remember { mutableStateOf(false) }
+                                Box {
+                                    OutlinedButton(onClick = { addMenu = true }, enabled = ready && !busy && project != null,
+                                        contentPadding = PaddingValues(horizontal = 12.dp)) { Text("+ " + ui("Add")) }
+                                    DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
+                                        DropdownMenuItem(text = { Text(ui("Add page")) }, onClick = { addMenu = false; addRecord("page") })
+                                        DropdownMenuItem(text = { Text(ui("Add news")) }, onClick = { addMenu = false; addRecord("news") })
+                                    }
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                val unsaved = revision != savedMark || screens.lastOrNull()?.let {
+                                    it.kind in listOf("page", "news") && it.record != null && drafts.hasChanges(it.record, project!!)
+                                } == true
+                                val saveEnabled = ready && !busy && project != null
+                                if (unsaved) Button(onClick = { generate(false) }, enabled = saveEnabled,
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)) { Text(ui("Save") + " •") }
+                                else OutlinedButton(onClick = { generate(false) }, enabled = saveEnabled,
                                     contentPadding = PaddingValues(horizontal = 12.dp)) { Text(ui("Save")) }
                                 Spacer(Modifier.width(8.dp))
                                 OutlinedButton(onClick = { generate(true, export = true) }, enabled = ready && !busy && project != null,
                                     contentPadding = PaddingValues(horizontal = 12.dp)) { Text(ui("Export")) }
+                                Spacer(Modifier.width(8.dp))
+                                Button(onClick = { pendingPublish = true },
+                                    enabled = ready && !busy && project != null && hostingServer != null && !publishingSettingsChanged(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary,
+                                        contentColor = MaterialTheme.colorScheme.onTertiary),
+                                    contentPadding = PaddingValues(horizontal = 12.dp)) { Text(ui("Publish")) }
                             })
                     }) { padding ->
                         Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
@@ -376,6 +418,10 @@ class MainActivity : ComponentActivity() {
             if (pagePath(home) == null) content.put("homePageId", content.getJSONArray("pages").optJSONObject(0)?.getString("id") ?: JSONObject.NULL)
         }
         revision += 1; status = "Unsaved changes."
+    }
+    private fun addRecord(kind: String) {
+        val collection = project?.getJSONArray(if (kind == "page") "pages" else "news") ?: return
+        val record = create(kind, collection); collection.put(record); changed(); screens.add(Screen(kind, record))
     }
     private fun back() {
         if (busy || screens.isEmpty()) return
@@ -465,6 +511,10 @@ class MainActivity : ComponentActivity() {
                 Button(onClick = ::photographQR, enabled = !busy) {
                     Text(ui("Take a QR picture"))
                 }
+                OutlinedButton(onClick = { manualHosting = !manualHosting }, enabled = !busy) {
+                    Text(ui(if (manualHosting) "Hide manual entry" else "Enter hosting manually"))
+                }
+                if (manualHosting) ManualHostingForm()
                 OutlinedButton(onClick = {
                     worker.execute {
                         runCatching { hosting.remove() }.fold(
@@ -475,19 +525,21 @@ class MainActivity : ComponentActivity() {
                             onFailure = { runOnUiThread { hostingStatus = "Cannot remove hosting credentials." } })
                     }
                 }, enabled = !busy && hostingServer != null) { Text(ui("Forget hosting")) }
-                if (advancedUI) OutlinedTextField(value = publicPathPrefix, onValueChange = { publicPathPrefix = it },
-                    label = { Text(ui("Public URL prefix (optional)")) }, singleLine = true, enabled = !busy && hostingServer != null,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-                    modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = uploadSubfolder, onValueChange = { uploadSubfolder = it },
-                    label = { Text(ui("Upload subfolder (optional)")) }, singleLine = true, enabled = !busy && hostingServer != null,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
-                    modifier = Modifier.fillMaxWidth())
-                Text(ui("Use / for a website at the domain root, or /site/ for a website under that path. The upload subfolder is relative to the QR's destination; leave it blank to publish directly there. A blank public prefix uses relative website links."))
-                Button(onClick = ::savePublishingSettings, enabled = ready && !busy && hostingServer != null && publishingSettingsChanged()) {
-                    Text(ui("Save publishing settings"))
+                if (advancedUI) {
+                    OutlinedTextField(value = publicPathPrefix, onValueChange = { publicPathPrefix = it },
+                        label = { Text(ui("Public URL prefix (optional)")) }, singleLine = true, enabled = !busy && hostingServer != null,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+                        modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = uploadSubfolder, onValueChange = { uploadSubfolder = it },
+                        label = { Text(ui("Upload subfolder (optional)")) }, singleLine = true, enabled = !busy && hostingServer != null,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+                        modifier = Modifier.fillMaxWidth())
+                    Text(ui("Use / for a website at the domain root, or /site/ for a website under that path. The upload subfolder is relative to the QR's destination; leave it blank to publish directly there. A blank public prefix uses relative website links."))
+                    Button(onClick = ::savePublishingSettings, enabled = ready && !busy && hostingServer != null && publishingSettingsChanged()) {
+                        Text(ui("Save publishing settings"))
+                    }
+                    if (publishingSettingsChanged()) Text(ui("Save publishing settings before publishing."))
                 }
-                if (publishingSettingsChanged()) Text(ui("Save publishing settings before publishing."))
                 Button(onClick = { pendingPublish = true }, enabled = ready && !busy && hostingServer != null && !publishingSettingsChanged()) { Text(ui("Publish website")) }
                 if (busy) CircularProgressIndicator()
                 Text(ui("Credentials and trusted SFTP keys are encrypted with Android Keystore. FTPS validates the server certificate; SFTP requires a trusted server key."))
@@ -498,20 +550,42 @@ class MainActivity : ComponentActivity() {
             Changes()
             return
         }
-        val key = if (tab == 0) "pages" else "news"
-        val records = project?.optJSONArray(key)?.records() ?: emptyList()
-        LazyColumn {
-            if (tab == 1) item { OutlinedButton(onClick = { generate(true, path = "news/index.html") }) { Text(ui("Latest three news items")) } }
-            items(records.size, key = { records[it].getString("id") }) { index ->
-                RowEntry(records[index], project!!.getJSONArray(key), index, if (tab == 0) "page" else "news")
+        val listKey = if (tab == 0) "pages" else "news"
+        val records = project?.optJSONArray(listKey)?.records() ?: emptyList()
+        val listState = rememberLazyListState()
+        key(revision) {
+            LazyColumn(state = listState) {
+                if (tab == 1) item { OutlinedButton(onClick = { generate(true, path = "news/index.html") }) { Text(ui("Latest three news items")) } }
+                items(records.size, key = { records[it].getString("id") }) { index ->
+                    RowEntry(records[index], project!!.getJSONArray(listKey), index, if (tab == 0) "page" else "news")
+                }
             }
-            if (project != null) item {
-                FilledTonalButton(onClick = {
-                    val kind = if (tab == 0) "page" else "news"
-                    val collection = project!!.getJSONArray(key)
-                    val record = create(kind, collection); collection.put(record); changed(); screens.add(Screen(kind, record))
-                }) { Text(ui(if (tab == 0) "Add page" else "Add news")) }
+        }
+    }
+
+    @Composable
+    private fun ManualHostingForm() {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((protocol, port) in listOf("sftp" to "22", "ftps" to "21", "ftp" to "21")) {
+                    FilterChip(selected = manualProtocol == protocol, enabled = !busy, onClick = {
+                        manualProtocol = protocol; manualPort = port
+                    }, label = { Text(protocol.uppercase(java.util.Locale.ROOT)) })
+                }
             }
+            val plain = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
+            OutlinedTextField(value = manualHost, onValueChange = { manualHost = it }, label = { Text(ui("Server host")) },
+                singleLine = true, enabled = !busy, keyboardOptions = plain.copy(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = manualPort, onValueChange = { manualPort = it }, label = { Text(ui("Port")) },
+                singleLine = true, enabled = !busy, keyboardOptions = plain.copy(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = manualUsername, onValueChange = { manualUsername = it }, label = { Text(ui("Username")) },
+                singleLine = true, enabled = !busy, keyboardOptions = plain, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = manualPassword, onValueChange = { manualPassword = it }, label = { Text(ui("Password")) },
+                singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = plain.copy(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = manualDirectory, onValueChange = { manualDirectory = it }, label = { Text(ui("Destination folder, such as /public_html")) },
+                singleLine = true, enabled = !busy, keyboardOptions = plain.copy(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+            Button(onClick = ::saveManualHosting, enabled = ready && !busy) { Text(ui("Save hosting")) }
         }
     }
 
@@ -527,7 +601,7 @@ class MainActivity : ComponentActivity() {
                     }, label = { Text(ui(name)) })
                 }
             }
-            Text(ui("Simple hides sections, covers, template loading, and the public URL prefix. Advanced shows all options."))
+            Text(ui("Simple hides sections, covers, template loading, the upload subfolder, and the public URL prefix. Advanced shows all options."))
             OutlinedButton(onClick = { screens.add(Screen("templates")) }, enabled = ready && !busy) { Text(ui("Templates")) }
             if (advancedUI) {
                 OutlinedButton(onClick = { screens.add(Screen("customization")) }, enabled = ready && !busy) { Text(ui("Export / load templates and assets")) }
@@ -894,13 +968,20 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun RowEntry(record: JSONObject, collection: JSONArray, index: Int, kind: String) {
+        var confirmRemove by remember(record.getString("id")) { mutableStateOf(false) }
+        val label = if (kind == "page") record.optString("menuTitle", "Page")
+            else record.optString("title").ifEmpty { record.optString("heading").ifEmpty { "Aside" } }
+        if (confirmRemove) AlertDialog(onDismissRequest = { confirmRemove = false },
+            title = { Text(ui("Remove this item?")) }, text = { Text(label) },
+            confirmButton = { Button(onClick = { confirmRemove = false; collection.remove(index); changed() }) { Text(ui("Remove")) } },
+            dismissButton = { OutlinedButton(onClick = { confirmRemove = false }) { Text(ui("Cancel")) } })
         Column {
             ListItem(headlineContent = { Text(if (kind == "page") record.optString("menuTitle", "Page")
                 else record.optString("title").ifEmpty { record.optString("heading").ifEmpty { "Aside" } }) },
                 modifier = Modifier.clickable { screens.add(Screen(kind, record)) })
             FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { collection.remove(index); changed() }) { Text(ui("Remove")) }
+                OutlinedButton(onClick = { confirmRemove = true }) { Text(ui("Remove")) }
                 OutlinedButton(onClick = {
                     if (index > 0) {
                         val previous = collection.getJSONObject(index - 1)
@@ -1055,6 +1136,7 @@ class MainActivity : ComponentActivity() {
                     store.save(result.getJSONObject("project"))
                     runOnUiThread {
                         drafts.markSaved(savedSnapshot)
+                        savedMark = savedRevision
                         automaticSlugs.removeAll(savedSnapshot.records.keys)
                         savedContent = result.getJSONObject("project").toString()
                     }

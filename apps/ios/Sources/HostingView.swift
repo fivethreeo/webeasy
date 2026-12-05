@@ -40,11 +40,17 @@ struct HostingView: View {
     @State private var status = ""
     @State private var hostingServer: String?
     @State private var hostingDirectory = ""
-    @State private var confirmingPublish = false
     @State private var publicPathPrefix = ""
     @State private var uploadSubfolder = ""
     @State private var savedPublicPathPrefix = ""
     @State private var savedUploadSubfolder = ""
+    @State private var manualEntry = false
+    @State private var manualProtocol = "sftp"
+    @State private var manualHost = ""
+    @State private var manualPort = "22"
+    @State private var manualUsername = ""
+    @State private var manualPassword = ""
+    @State private var manualDirectory = ""
 
     private var settingsChanged: Bool {
         publicPathPrefix != savedPublicPathPrefix || uploadSubfolder != savedUploadSubfolder
@@ -57,6 +63,24 @@ struct HostingView: View {
         uploadSubfolder = destination.uploadSubfolder ?? ""
         savedPublicPathPrefix = publicPathPrefix
         savedUploadSubfolder = uploadSubfolder
+    }
+
+    private func saveManualHosting() {
+        let connection: [String: Any] = ["protocol": manualProtocol, "host": manualHost, "port": Int(manualPort.trimmingCharacters(in: .whitespaces)) ?? 0,
+                                         "username": manualUsername, "password": manualPassword, "directory": manualDirectory]
+        let payload: [String: Any] = ["version": 1, "kind": "webeasy-publish", "connection": connection]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let code = String(data: data, encoding: .utf8) else { return }
+        Task {
+            do {
+                status = try await model.importHostingQR(code)
+                if let data = HostingCredentials.load(),
+                   let destination = try? JSONDecoder().decode(HostingDestination.self, from: data) {
+                    loadSettings(destination)
+                }
+                manualPassword = ""; manualEntry = false
+            } catch { status = error.localizedDescription }
+        }
     }
 
     var body: some View {
@@ -73,12 +97,33 @@ struct HostingView: View {
                         Label("No hosting added", systemImage: "server.rack").font(.headline)
                         Text("Import your hosting setup QR. Pictures are decoded on this phone, not uploaded.")
                     }
-                    if !status.isEmpty { Text(status) }
+                    if !status.isEmpty { Text(ui(status)) }
                 }
                 Section(hostingServer == nil ? "Add hosting" : "Replace hosting") {
                     Button("Read QR from picture") { source = .picture }.disabled(model.busy)
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button("Take a QR picture") { source = .camera }.disabled(model.busy)
+                    }
+                    Button(manualEntry ? "Hide manual entry" : "Enter hosting manually") { manualEntry.toggle() }
+                        .disabled(model.busy)
+                    if manualEntry {
+                        Picker("Protocol", selection: $manualProtocol) {
+                            Text("SFTP").tag("sftp"); Text("FTPS").tag("ftps"); Text("FTP").tag("ftp")
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: manualProtocol) { _, value in manualPort = value == "sftp" ? "22" : "21" }
+                        LabeledTextField(title: "Server host", text: $manualHost)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                        LabeledTextField(title: "Port", text: $manualPort).keyboardType(.numberPad)
+                        LabeledTextField(title: "Username", text: $manualUsername)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(ui("Password")).font(.headline)
+                            SecureField("", text: $manualPassword).accessibilityLabel(ui("Password")).textFieldStyle(.roundedBorder)
+                        }
+                        LabeledTextField(title: "Destination folder, such as /public_html", text: $manualDirectory)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button("Save hosting") { saveManualHosting() }.disabled(!model.ready || model.busy)
                     }
                     Button("Forget hosting", role: .destructive) {
                         HostingCredentials.remove()
@@ -89,11 +134,9 @@ struct HostingView: View {
                     }
                     .disabled(model.busy || hostingServer == nil)
                 }
-                Section("Publishing paths") {
-                    if model.advancedUI {
-                        LabeledTextField(title: "Public URL prefix (optional)", text: $publicPathPrefix)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    }
+                if model.advancedUI { Section("Publishing paths") {
+                    LabeledTextField(title: "Public URL prefix (optional)", text: $publicPathPrefix)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
                     LabeledTextField(title: "Upload subfolder (optional)", text: $uploadSubfolder)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Text("Use / for a website at the domain root, or /site/ for a website under that path. The upload subfolder is relative to the QR's destination; leave it blank to publish directly there. A blank public prefix uses relative website links.")
@@ -106,21 +149,15 @@ struct HostingView: View {
                             } catch { status = error.localizedDescription }
                         }
                     }.disabled(!settingsChanged || !model.ready || model.busy)
-                }.disabled(model.busy || hostingServer == nil)
-                if settingsChanged { Text("Save publishing settings before publishing.") }
-                Button("Publish website") { confirmingPublish = true }
+                }.disabled(model.busy || hostingServer == nil) }
+                if model.advancedUI && settingsChanged { Text("Save publishing settings before publishing.") }
+                Button("Publish website") { model.confirmingPublish = true }
                     .disabled(!model.ready || model.busy || settingsChanged || hostingServer == nil)
                 if model.busy { ProgressView() }
                 Text(ui(model.status))
                 Text("Credentials and trusted SFTP keys are kept in Keychain. FTPS validates the server certificate; SFTP requires a trusted server key.")
             }
             .navigationTitle("Hosting")
-            .alert("Publish website?", isPresented: $confirmingPublish) {
-                Button("Publish") { model.site(nil, export: false, publish: true) }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Save and upload the website to your saved destination. Matching files are replaced; unrelated files and old pages are kept. Plain FTP sends your password and content without encryption.")
-            }
             .task {
                 if let data = HostingCredentials.load(),
                    let destination = try? JSONDecoder().decode(HostingDestination.self, from: data) {

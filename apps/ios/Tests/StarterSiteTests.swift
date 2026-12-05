@@ -15,7 +15,7 @@ struct StarterSiteTests {
         precondition((pages[1]["children"] as! [[String: Any]]).count == 1)
         precondition((project["news"] as! [[String: Any]]).count == 3)
         let media = project["media"] as! [[String: Any]]
-        precondition(media.count == 4)
+        precondition(media.count == 5)
         for record in media {
             let name = record["filename"] as! String
             let expected = try Data(contentsOf: bundled.appendingPathComponent("starter/media/\(name)"))
@@ -95,7 +95,7 @@ struct StarterSiteTests {
         } catch {}
         var recovered: ContentStore? = try ContentStore(support: retrySupport, bundled: bundled)
         let recoveredProject = try recovered!.project()
-        precondition((recoveredProject["media"] as! [[String: Any]]).count == 4)
+        precondition((recoveredProject["media"] as! [[String: Any]]).count == 5)
         let recoveredSources = try JSONDecoder().decode([String: String].self, from: recovered!.templateSources()!)
         precondition(recoveredSources == expectedSources)
         recovered = nil
