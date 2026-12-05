@@ -29,7 +29,7 @@
           "id": "825cc0cf-d106-414b-98da-8ffc502efd6d",
           "heading": "A moment in motion",
           "subheading": "Eight seconds beside the water.",
-          "content": "<figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/fjord-morning.jpg\"><source src=\"media/slow-tide.mp4\" type=\"video/mp4\"></video><figcaption>Slow tide. Six seconds of a tide coming in. Film: Pansosh, CC0, via Wikimedia Commons. No sound.</figcaption></figure>",
+          "content": "<figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/misty-river-poster.jpg\"><source src=\"media/misty-river.mp4\" type=\"video/mp4\"></video><figcaption>Misty river. Twenty seconds of fog lifting from a still lake. Film: Digitura, CC0, via Wikimedia Commons. No sound.</figcaption></figure>",
           "asides": []
         }
       ],
@@ -94,10 +94,10 @@
     {
       "slug": "film",
       "id": "b5b1c2ee-0fe1-4125-a898-7b61f7fa90d7",
-      "title": "Slow tide.",
+      "title": "Misty river.",
       "menuTitle": "Film",
       "templateId": "reading-page",
-      "content": "<p>A short, silent landscape film. Press play, let the view move a little, and then leave it still again.</p><figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/fjord-morning.jpg\"><source src=\"media/slow-tide.mp4\" type=\"video/mp4\"></video><figcaption>Slow tide. Six seconds of a tide coming in. Film: Pansosh, CC0, via Wikimedia Commons. No sound.</figcaption></figure>",
+      "content": "<p>Twenty quiet seconds on a misty lake. Press play, watch the fog drift across the autumn trees, and let the water settle.</p><figure class=\"stack\"><video controls=\"\" playsinline=\"\" preload=\"metadata\" poster=\"media/misty-river-poster.jpg\"><source src=\"media/misty-river.mp4\" type=\"video/mp4\"></video><figcaption>Misty river. Twenty seconds of fog lifting from a still lake. Film: Digitura, CC0, via Wikimedia Commons. No sound.</figcaption></figure>",
       "date": "2026-11-27",
       "coverMediaId": "",
       "coverAlt": "",
@@ -106,7 +106,7 @@
         {
           "id": "bc592fde-b32e-4593-b5b8-32647fa4735d",
           "heading": "About the film",
-          "content": "<p>Eight seconds, H.264 MP4, 1280 by 720 pixels. Stored locally with the backup, so it works without a third-party video service.</p>"
+          "content": "<p>Twenty seconds, H.264 MP4, 1280 by 720 pixels, no sound. Stored locally with the backup, so it works without a third-party video service.</p>"
         }
       ],
       "children": [],
@@ -118,7 +118,7 @@
       "title": "A small space for slower days.",
       "menuTitle": "About",
       "templateId": "reading-page",
-      "content": "<p>Fjord &amp; Field is an editable demonstration website made for Webeasy. Its pages, journal entries and layout choices live in SQLite. The pictures and film travel with the backup.</p><p>The photographs and film are CC0 works from Wikimedia Commons: fjord by Steinar La Engeland, woodland path by Josephine Wentholt, northern lights over Lofoten by Johannes Groll, and the tide film by Pansosh. There are no accounts, tracking scripts, external fonts or embedded video platforms.</p><p>Change a heading, add a place, replace a picture, or publish the whole collection to your own hosting.</p>",
+      "content": "<p>Fjord &amp; Field is an editable demonstration website made for Webeasy. Its pages, journal entries and layout choices live in SQLite. The pictures and film travel with the backup.</p><p>The photographs and film are CC0 works from Wikimedia Commons: fjord by Steinar La Engeland, woodland path by Josephine Wentholt, northern lights over Lofoten by Johannes Groll, and the misty river film by Digitura. There are no accounts, tracking scripts, external fonts or embedded video platforms.</p><p>Change a heading, add a place, replace a picture, or publish the whole collection to your own hosting.</p>",
       "date": "2026-11-27",
       "coverMediaId": "4af27449-e3a9-48bd-9919-529393f4bff8",
       "coverAlt": "A narrow paved path winding through tall pine trees in autumn.",
@@ -190,11 +190,18 @@
       "size": 136017
     },
     {
+      "id": "9b11ffee-b1d4-4866-b0bd-a67b792f8c26",
+      "filename": "misty-river-poster.jpg",
+      "mimeType": "image/jpeg",
+      "originalName": "misty-river-poster.jpg",
+      "size": 43874
+    },
+    {
       "id": "83e85a6d-bfbd-46b0-93d8-19facddd2787",
-      "filename": "slow-tide.mp4",
+      "filename": "misty-river.mp4",
       "mimeType": "video/mp4",
-      "originalName": "slow-tide.mp4",
-      "size": 954946
+      "originalName": "misty-river.mp4",
+      "size": 2085542
     },
     {
       "id": "4af27449-e3a9-48bd-9919-529393f4bff8",
