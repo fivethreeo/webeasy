@@ -642,10 +642,12 @@ struct EditorView: View {
     @State private var selectedBackup: DirectoryTools.Backup?
 
     var body: some View {
-        VStack(spacing: 0) {
-            actionBar
-            tabs
-        }
+        tabs
+    }
+
+    // Below the navigation bar so Back stays at the top; sits above the tab bar on every pushed screen too.
+    private func withActions<Content: View>(_ content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
     }
 
     private var actionBar: some View {
@@ -673,11 +675,11 @@ struct EditorView: View {
 
     private var tabs: some View {
         TabView {
-            contentList(news: false).tabItem { Label("Pages", systemImage: "doc") }
-            contentList(news: true).tabItem { Label("News", systemImage: "newspaper") }
-            settings().tabItem { Label("Settings", systemImage: "gearshape") }
-            ChangesView(model: model).tabItem { Label("Changes", systemImage: "list.bullet.rectangle") }
-            HostingView(model: model).tabItem { Label("Hosting", systemImage: "network") }
+            withActions(contentList(news: false)).tabItem { Label("Pages", systemImage: "doc") }
+            withActions(contentList(news: true)).tabItem { Label("News", systemImage: "newspaper") }
+            withActions(settings()).tabItem { Label("Settings", systemImage: "gearshape") }
+            withActions(ChangesView(model: model)).tabItem { Label("Changes", systemImage: "list.bullet.rectangle") }
+            withActions(HostingView(model: model)).tabItem { Label("Hosting", systemImage: "network") }
         }
         .id(model.restoreRevision)
         .alert(model.hasHosting ? "Publish website?" : "No hosting added", isPresented: $model.confirmingPublish) {
@@ -739,7 +741,6 @@ struct EditorView: View {
             }
             .navigationTitle(ui(isNews ? "News" : "Pages"))
             .toolbar {
-                EditButton()
                 Button("Export") { model.site(nil, export: true) }.disabled(!model.ready || model.busy)
             }
         }
@@ -1007,9 +1008,6 @@ private struct NativeContentForm: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button(action: back) { Label("Back", systemImage: "chevron.left") }.disabled(model.busy)
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                EditButton()
             }
         }
     }
