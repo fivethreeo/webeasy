@@ -800,6 +800,102 @@ static char *public_prefix(struct site *site, const cJSON *input)
     return result;
 }
 
+static cJSON *archive_link(struct site *site, const char *label, const char *href, int count)
+{
+    cJSON *link = object(site);
+    text(site, link, "label", label);
+    text(site, link, "href", href);
+    set(site, link, "count", cJSON_CreateNumber(count));
+    return link;
+}
+
+static cJSON *archive_crumb(struct site *site, const char *label, const char *href)
+{
+    cJSON *crumb = object(site);
+    text(site, crumb, "label", label);
+    text(site, crumb, "href", href);
+    return crumb;
+}
+
+/* Django-style drilldown: news/YYYY/ lists months, news/YYYY/MM/ lists articles.
+ * Items arrive newest first, so each year and month is contiguous. */
+static void news_archive(struct site *site, const cJSON *all_items, cJSON *years)
+{
+    static const char *names[] = {"January","February","March","April","May","June","July","August","September","October","November","December"};
+    cJSON *archive = array(site);
+    const cJSON *item;
+    cJSON_ArrayForEach(item, all_items) {
+        const char *date = string(item, "date");
+        if (strlen(date) < 10) continue;
+        char year[5] = {date[0], date[1], date[2], date[3], 0}, month[3] = {date[5], date[6], 0};
+        cJSON *last_year = cJSON_GetArrayItem(archive, cJSON_GetArraySize(archive) - 1);
+        if (!last_year || strcmp(string(last_year, "year"), year)) {
+            last_year = object(site);
+            text(site, last_year, "year", year);
+            set(site, last_year, "months", array(site));
+            set(site, last_year, "items", array(site));
+            push(site, archive, last_year);
+        }
+        cJSON *months = get(last_year, "months");
+        cJSON *last_month = cJSON_GetArrayItem(months, cJSON_GetArraySize(months) - 1);
+        if (!last_month || strcmp(string(last_month, "month"), month)) {
+            last_month = object(site);
+            text(site, last_month, "month", month);
+            set(site, last_month, "items", array(site));
+            push(site, months, last_month);
+        }
+        push(site, get(last_month, "items"), copy(site, item));
+        push(site, get(last_year, "items"), copy(site, item));
+    }
+    const cJSON *year_entry, *month_entry;
+    cJSON_ArrayForEach(year_entry, archive) {
+        const char *year = string(year_entry, "year");
+        char href[64];
+        snprintf(href, sizeof href, "news/%s/", year);
+        cJSON *link = archive_link(site, year, href, cJSON_GetArraySize(get(year_entry, "items"))), *months = array(site);
+        cJSON_ArrayForEach(month_entry, get(year_entry, "months")) {
+            const char *month = string(month_entry, "month");
+            int number = atoi(month);
+            char label[32], month_href[64];
+            snprintf(label, sizeof label, "%s %s", number >= 1 && number <= 12 ? names[number - 1] : month, year);
+            snprintf(month_href, sizeof month_href, "news/%s/%s/", year, month);
+            push(site, months, archive_link(site, label, month_href, cJSON_GetArraySize(get(month_entry, "items"))));
+        }
+        set(site, link, "months", months);
+        push(site, years, link);
+    }
+    cJSON_ArrayForEach(year_entry, archive) {
+        if (*site->error) break;
+        const char *year = string(year_entry, "year");
+        char href[64], file[64];
+        snprintf(href, sizeof href, "news/%s/", year);
+        snprintf(file, sizeof file, "news/%s/index.html", year);
+        cJSON *values = object(site), *crumbs = array(site);
+        push(site, crumbs, archive_crumb(site, "News", "news/"));
+        text(site, values, "title", year);
+        set(site, values, "crumbs", crumbs);
+        set(site, values, "years", copy(site, years));
+        set(site, values, "items", copy(site, get(year_entry, "items")));
+        document(site, year, compose(site, "news-archive", values), file, NULL, NULL);
+        cJSON_ArrayForEach(month_entry, get(year_entry, "months")) {
+            const char *month = string(month_entry, "month");
+            int number = atoi(month);
+            char label[32], month_file[64];
+            snprintf(label, sizeof label, "%s %s", number >= 1 && number <= 12 ? names[number - 1] : month, year);
+            snprintf(month_file, sizeof month_file, "news/%s/%s/index.html", year, month);
+            values = object(site); crumbs = array(site);
+            push(site, crumbs, archive_crumb(site, "News", "news/"));
+            push(site, crumbs, archive_crumb(site, year, href));
+            text(site, values, "title", label);
+            set(site, values, "crumbs", crumbs);
+            set(site, values, "years", copy(site, years));
+            set(site, values, "items", copy(site, get(month_entry, "items")));
+            document(site, label, compose(site, "news-archive", values), month_file, NULL, NULL);
+        }
+    }
+    cJSON_Delete(archive);
+}
+
 /* Turn validated records into a render request: template sources, document
  * paths and the values each template receives. Templates/components become
  * named partials; pages and news become documents; master wraps each document. */
@@ -872,7 +968,10 @@ static cJSON *prepare(struct site *site, const cJSON *input)
         push(site, all_items, summary);
     }
     free(sorted);
-    cJSON *listing_values = object(site);
+    cJSON *listing_values = object(site), *years = array(site);
+    news_archive(site, all_items, years);
+    flag(site, listing_values, "hasYears", years->child != NULL);
+    set(site, listing_values, "years", years);
     set(site, listing_values, "items", items);
     set(site, listing_values, "allItems", all_items);
     cJSON *listing_data = copy(site, listing_values);

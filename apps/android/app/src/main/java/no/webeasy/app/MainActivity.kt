@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -554,23 +556,39 @@ class MainActivity : ComponentActivity() {
         val listKey = if (tab == 0) "pages" else "news"
         val records = project?.optJSONArray(listKey)?.records() ?: emptyList()
         val listState = rememberLazyListState()
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val bodyStyle = MaterialTheme.typography.bodyLarge
+        val smallStyle = MaterialTheme.typography.bodySmall
+        val screenWidth = LocalConfiguration.current.screenWidthDp.dp
         key(revision) {
-            LazyColumn(state = listState) {
-                if (tab == 1) item { OutlinedButton(onClick = { generate(true, path = "news/index.html") }) { Text(ui("Latest three news items")) } }
-                val rows = ArrayList<PageRow>()
-                fun collect(collection: JSONArray, depth: Int, prefix: String) {
-                    for (index in 0 until collection.length()) {
-                        val record = collection.getJSONObject(index)
-                        val path = prefix + record.optString("slug")
-                        rows.add(PageRow(record, collection, index, depth, path))
-                        if (tab == 0) collect(array(record, "children"), depth + 1, "$path/")
-                    }
+            val rows = ArrayList<PageRow>()
+            fun collect(collection: JSONArray, depth: Int, prefix: String) {
+                for (index in 0 until collection.length()) {
+                    val record = collection.getJSONObject(index)
+                    val path = prefix + record.optString("slug")
+                    rows.add(PageRow(record, collection, index, depth, path))
+                    if (tab == 0) collect(array(record, "children"), depth + 1, "$path/")
                 }
-                project?.optJSONArray(listKey)?.let { collect(it, 0, "") }
+            }
+            project?.optJSONArray(listKey)?.let { collect(it, 0, "") }
+            // Remove / Move up sit right after the longest title and slug.
+            val labelWidth = with(density) {
+                rows.maxOfOrNull { row ->
+                    val title = if (tab == 0) row.record.optString("menuTitle", "Page") else row.record.optString("title").ifEmpty { "Untitled" }
+                    val titleWidth = measurer.measure(title, bodyStyle).size.width
+                    val slugWidth = if (tab == 0) measurer.measure(row.path, smallStyle).size.width else 0
+                    (titleWidth + slugWidth).toDp() + 24.dp * row.depth + 40.dp
+                } ?: 0.dp
+            }.coerceAtMost(screenWidth - 280.dp).coerceAtLeast(80.dp)
+            LazyColumn(state = listState) {
                 items(rows.size, key = { rows[it].record.getString("id") }) { index ->
                     val row = rows[index]
-                    RowEntry(row.record, row.collection, row.index, if (tab == 0) "page" else "news", row.depth, if (tab == 0) row.path else null)
+                    RowEntry(row.record, row.collection, row.index, if (tab == 0) "page" else "news", row.depth,
+                        if (tab == 0) row.path else null, labelWidth)
+                    HorizontalDivider(thickness = 0.5.dp)
                 }
+                if (tab == 1) item { OutlinedButton(onClick = { generate(true, path = "news/index.html") }, Modifier.padding(16.dp)) { Text(ui("Latest three news items")) } }
             }
         }
     }
@@ -981,7 +999,7 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    private fun RowEntry(record: JSONObject, collection: JSONArray, index: Int, kind: String, depth: Int = 0, path: String? = null) {
+    private fun RowEntry(record: JSONObject, collection: JSONArray, index: Int, kind: String, depth: Int = 0, path: String? = null, labelWidth: androidx.compose.ui.unit.Dp = 0.dp) {
         var confirmRemove by remember(record.getString("id")) { mutableStateOf(false) }
         val label = if (kind == "page") record.optString("menuTitle", "Page")
             else record.optString("title").ifEmpty { record.optString("heading").ifEmpty { "Aside" } }
@@ -990,8 +1008,8 @@ class MainActivity : ComponentActivity() {
             confirmButton = { Button(onClick = { confirmRemove = false; collection.remove(index); changed() }) { Text(ui("Remove")) } },
             dismissButton = { OutlinedButton(onClick = { confirmRemove = false }) { Text(ui("Cancel")) } })
         Row(Modifier.fillMaxWidth().clickable { screens.add(Screen(kind, record)) }
-            .padding(start = 16.dp + 24.dp * depth, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            .padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.width(labelWidth).padding(start = 24.dp * depth), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (path != null) Text(path, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

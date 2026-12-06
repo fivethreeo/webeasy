@@ -253,7 +253,31 @@ export function prepareSite(project, catalog, options = {}) {
       cover: image ? { src: `media/${image.filename}`, alt: item.coverAlt ?? "" } : null,
       href: `news/${item.date}/${item.slug}/` };
   });
-  const listingValues = { items: allItems.slice(0, 3), allItems };
+  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const archive = new Map();
+  for (const item of allItems) {
+    const year = item.date.slice(0, 4), month = item.date.slice(5, 7);
+    if (!archive.has(year)) archive.set(year, new Map());
+    const months = archive.get(year);
+    if (!months.has(month)) months.set(month, []);
+    months.get(month).push(item);
+  }
+  const monthLabel = (year, month) => `${monthNames[Number(month) - 1]} ${year}`;
+  const years = [...archive].map(([year, months]) => ({ label: year, href: `news/${year}/`,
+    count: [...months.values()].reduce((sum, list) => sum + list.length, 0),
+    months: [...months].map(([month, list]) => ({ label: monthLabel(year, month), href: `news/${year}/${month}/`, count: list.length })) }));
+  for (const [year, months] of archive) {
+    const newsCrumb = { label: "News", href: "news/" }, yearCrumb = { label: year, href: `news/${year}/` };
+    const yearItems = [...months.values()].flat();
+    document(year, composed("news-archive", { title: year, crumbs: [newsCrumb], years, items: yearItems }),
+      `news/${year}/index.html`, null, {});
+    for (const [month, list] of months) {
+      const title = monthLabel(year, month);
+      document(title, composed("news-archive", { title, crumbs: [newsCrumb, yearCrumb], years, items: list }),
+        `news/${year}/${month}/index.html`, null, {});
+    }
+  }
+  const listingValues = { items: allItems.slice(0, 3), allItems, years, hasYears: years.length > 0 };
   const listing = composed("news-index", { ...listingValues, content: composed("news-list", listingValues) });
   document("News", listing, "news/index.html", null, listingValues);
   const homepage = homeEntry ? pageContent(homeEntry) : listing;

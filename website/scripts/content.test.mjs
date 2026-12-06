@@ -344,6 +344,7 @@ test("rich homepage links resolve to the publishing root without changing stored
     [{ homeHref: "home.html" }, "home.html"],
   ]) {
     for (const file of renderSite(project, catalog, options)) {
+      if (/^news\/\d{4}\/index\.html$/.test(file.path)) continue;
       const document = new JSDOM(file.html, { url: `http://example.test/host/site/${file.path}` }).window.document;
       const blocks = [...document.querySelectorAll(".rich-content")].filter((block) => block.querySelector("a"));
       assert.ok(blocks.length);
