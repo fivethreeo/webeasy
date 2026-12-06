@@ -474,6 +474,10 @@ static cJSON *normalize(struct site *site, const cJSON *input)
     set(site, project, "media", media);
     check_covers(site, get(project, "pages"), 0);
     check_covers(site, news, 0);
+    const cJSON *language = get(input, "language");
+    if (language && !cJSON_IsNull(language) && (!cJSON_IsString(language) || (strcmp(language->valuestring, "en") && strcmp(language->valuestring, "nb"))))
+        fail(site, "Choose a supported website language.");
+    text(site, project, "language", cJSON_IsString(language) ? language->valuestring : "en");
     const cJSON *home_id = get(input, "homePageId");
     if (!home_id || cJSON_IsNull(home_id)) {
         const cJSON *first = cJSON_GetArrayItem(get(project, "pages"), 0);
@@ -532,8 +536,30 @@ static cJSON *page_link(struct site *site, const cJSON *page)
 /* This is a deferred rendering instruction, not HTML yet. For example,
  * {"$render":"rich-content","values":{"html":"<p>Hello</p>"}} tells renderer.c
  * which template to render later. set() transfers ownership of values. */
+static int is_norwegian(const struct site *site)
+{
+    return !strcmp(string(site->project, "language"), "nb");
+}
+
+static cJSON *site_text(struct site *site)
+{
+    int nb = is_norwegian(site);
+    cJSON *t = object(site);
+    text(site, t, "home", nb ? "Hjem" : "Home");
+    text(site, t, "news", nb ? "Nyheter" : "News");
+    text(site, t, "archive", nb ? "Arkiv" : "Archive");
+    text(site, t, "noNews", nb ? "Ingen nyheter ennå." : "No news yet.");
+    text(site, t, "breadcrumb", nb ? "Brødsmulesti" : "Breadcrumb");
+    text(site, t, "navigation", nb ? "Navigasjon" : "Navigation");
+    text(site, t, "mainMenu", nb ? "Hovedmeny" : "Main menu");
+    text(site, t, "footerMenu", nb ? "Bunnmeny" : "Footer menu");
+    text(site, t, "moreInformation", nb ? "Mer informasjon" : "More information");
+    return t;
+}
+
 static cJSON *compose(struct site *site, const char *template, cJSON *values)
 {
+    if (cJSON_IsObject(values) && !get(values, "t")) set(site, values, "t", site_text(site));
     cJSON *output = object(site);
     text(site, output, "$render", template);
     set(site, output, "values", values);
@@ -739,6 +765,8 @@ static void document(struct site *site, const char *title, cJSON *content, const
     const cJSON *item;
     cJSON_ArrayForEach(item, navigation) set(site, values, item->string, copy(site, item));
     text(site, values, "title", title);
+    text(site, values, "lang", is_norwegian(site) ? "nb" : "en");
+    set(site, values, "t", site_text(site));
     const cJSON *record = get(current, "record");
     flag(site, values, "hasLandingCover", current && !strcmp(string(record, "templateId"), "landing-page") && cover(site, record));
     size_t depth = 0;
@@ -821,7 +849,9 @@ static cJSON *archive_crumb(struct site *site, const char *label, const char *hr
  * Items arrive newest first, so each year and month is contiguous. */
 static void news_archive(struct site *site, const cJSON *all_items, cJSON *years)
 {
-    static const char *names[] = {"January","February","March","April","May","June","July","August","September","October","November","December"};
+    static const char *english[] = {"January","February","March","April","May","June","July","August","September","October","November","December"};
+    static const char *norwegian[] = {"Januar","Februar","Mars","April","Mai","Juni","Juli","August","September","Oktober","November","Desember"};
+    const char **names = is_norwegian(site) ? norwegian : english;
     cJSON *archive = array(site);
     const cJSON *item;
     cJSON_ArrayForEach(item, all_items) {

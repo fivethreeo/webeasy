@@ -1,6 +1,13 @@
 import { uniqueHeadingId } from "./heading-id.js";
 import { renderRequest } from "./c-renderer.js";
 
+export const siteText = {
+  en: { home: "Home", news: "News", archive: "Archive", noNews: "No news yet.", breadcrumb: "Breadcrumb", navigation: "Navigation",
+    mainMenu: "Main menu", footerMenu: "Footer menu", moreInformation: "More information" },
+  nb: { home: "Hjem", news: "Nyheter", archive: "Arkiv", noNews: "Ingen nyheter ennå.", breadcrumb: "Brødsmulesti", navigation: "Navigasjon",
+    mainMenu: "Hovedmeny", footerMenu: "Bunnmeny", moreInformation: "Mer informasjon" },
+};
+
 export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -24,7 +31,7 @@ export function renderMaster(source, values, content, navigation, partials = {})
 export function renderCatalog(source, values, partials) {
   return renderRequest({
     partials: { ...partials, _entry: source }, rawSlots: ["content", "navigation", "html"],
-    documents: [{ path: "", template: "_entry", values }],
+    documents: [{ path: "", template: "_entry", values: { lang: "en", t: siteText.en, ...values } }],
   })[0].html;
 }
 
@@ -32,7 +39,7 @@ function renderSlots(source, values, slots, partials) {
   return renderRequest({
     partials: { "site-footer": "", ...partials, _entry: source },
     rawSlots: Object.keys(slots),
-    documents: [{ path: "", template: "_entry", values: { ...values, ...slots } }],
+    documents: [{ path: "", template: "_entry", values: { lang: "en", t: siteText.en, ...values, ...slots } }],
   })[0].html;
 }
 

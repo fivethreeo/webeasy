@@ -254,3 +254,19 @@ test("legacy section and aside source overrides retain their generated headings"
   assert.equal(page.querySelector("[data-legacy-section] > header > h2").textContent, project.pages[0].sections[0].heading);
   assert.ok(page.querySelector("[data-legacy-aside] > h3"));
 });
+
+test("the project language sets lang, labels and month names in both renderers", async () => {
+  const catalog = await loadCatalog(path.join(root, "website/src"));
+  const project = await loadProject(path.join(root, "website/src"));
+  project.language = "nb";
+  const input = { project, catalog };
+  const compiled = compileRequest(input);
+  assert.deepEqual(native(input, "compile").files, compiled.files);
+  assert.deepEqual(renderSite(normalizeProject(project, sanitizeRichText, sanitizeShortText), catalog), compiled.files);
+  const month = compiled.files.find(file => /^news\/\d{4}\/\d{2}\/index\.html$/.test(file.path)).html;
+  assert.match(month, /<html lang="nb">/);
+  assert.match(month, />Nyheter</);
+  assert.match(month, /<h2>Arkiv<\/h2>/);
+  assert.match(month, /November 2026/);
+  assert.throws(() => compileRequest({ project: { ...project, language: "xx" }, catalog }), /supported website language/);
+});

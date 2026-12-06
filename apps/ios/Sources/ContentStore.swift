@@ -387,6 +387,10 @@ final class ContentStore: @unchecked Sendable {
         try execute("DELETE FROM pages")
         try execute("DELETE FROM news")
         try writePages(list(project, "pages"), parent: nil)
+        let language = project["language"] as? String ?? "en"
+        guard language == "en" || language == "nb" else { throw ContentError.invalid("Choose a supported website language.") }
+        try execute("DELETE FROM metadata WHERE key = ?", ["language"])
+        try execute("INSERT INTO metadata (key, value) VALUES (?, ?)", ["language", language])
         try execute("DELETE FROM metadata WHERE key = ?", ["home_page_id"])
         if let home = project["homePageId"] as? String {
             guard try !rows("SELECT id FROM pages WHERE id = ?", [home]).isEmpty else {
@@ -444,7 +448,8 @@ final class ContentStore: @unchecked Sendable {
         let records = try pages(parent: nil)
         let home = try rows("SELECT value FROM metadata WHERE key = ?", ["home_page_id"]).first?["value"] as? String
             ?? records.first?["id"] as? String
-        return ["version": 1, "homePageId": home.map { $0 as Any } ?? NSNull(), "pages": records,
+        let language = try rows("SELECT value FROM metadata WHERE key = ?", ["language"]).first?["value"] as? String ?? "en"
+        return ["version": 1, "homePageId": home.map { $0 as Any } ?? NSNull(), "language": language, "pages": records,
          "news": try rows("SELECT id, title, slug, date, content, COALESCE(cover_media_id, '') AS coverMediaId, cover_alt AS coverAlt, short_content AS shortContent FROM news ORDER BY date DESC, slug").map { try related($0, owner: "news") },
          "media": try rows("SELECT id, filename, mime_type AS mimeType, original_name AS originalName, size FROM media ORDER BY id")]
     }

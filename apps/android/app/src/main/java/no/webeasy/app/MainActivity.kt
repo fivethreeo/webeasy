@@ -632,6 +632,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Text(ui("Simple hides sections, covers, template loading, the upload subfolder, and the public URL prefix. Advanced shows all options."))
+            Text(ui("Website language"), style = MaterialTheme.typography.titleMedium)
+            val language = revision.let { project?.optString("language", "en") ?: "en" }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((code, name) in listOf("en" to "English", "nb" to "Norsk")) {
+                    FilterChip(selected = language == code, enabled = ready && !busy && project != null, onClick = {
+                        project?.put("language", code); changed()
+                    }, label = { Text(name) })
+                }
+            }
             OutlinedButton(onClick = { screens.add(Screen("templates")) }, enabled = ready && !busy) { Text(ui("Templates")) }
             if (advancedUI) {
                 OutlinedButton(onClick = { screens.add(Screen("customization")) }, enabled = ready && !busy) { Text(ui("Export / load templates and assets")) }

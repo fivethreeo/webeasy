@@ -75,6 +75,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
     @Published var restoreRevision = 0
     @Published var preview: NativePreview?
     @Published var homePageID: String?
+    @Published var language = "en"
     @Published var pendingHostKey: HostKeyApproval?
     let store: ContentStore?
     @Published var catalog: Catalog?
@@ -113,6 +114,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
             pages = (project["pages"] as? [[String: Any]] ?? []).map { ContentNode($0) }
             news = (project["news"] as? [[String: Any]] ?? []).map { ContentNode($0) }
             homePageID = project["homePageId"] as? String ?? pages.first?.id
+            language = project["language"] as? String ?? "en"
             savedNodes = try snapshot()
             savedHomePageID = homePageID
             media = project["media"] as? [[String: Any]] ?? []
@@ -299,7 +301,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
     }
 
     private var project: [String: Any] {
-        ["version": 1, "homePageId": homePageID.map { $0 as Any } ?? NSNull(), "pages": pages.map(\.json), "news": news.map(\.json), "media": media]
+        ["version": 1, "homePageId": homePageID.map { $0 as Any } ?? NSNull(), "language": language, "pages": pages.map(\.json), "news": news.map(\.json), "media": media]
     }
 
     private func generate(_ compile: Bool, publicPathPrefix: String? = nil) async throws -> [String: Any] {
@@ -601,6 +603,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
                 news = (restored["news"] as? [[String: Any]] ?? []).map { ContentNode($0) }
                 media = restored["media"] as? [[String: Any]] ?? []
                 homePageID = restored["homePageId"] as? String ?? pages.first?.id
+                language = restored["language"] as? String ?? "en"
                 catalog = try JSONDecoder().decode(Catalog.self, from: catalogData)
                 savedProject = data; publishedProject = published
                 savedNodes = try snapshot(); savedHomePageID = homePageID
@@ -759,6 +762,12 @@ struct EditorView: View {
                         Text("Advanced").tag(true)
                     }.pickerStyle(.segmented).disabled(model.busy)
                     Text("Simple hides sections, covers, template loading, the upload subfolder, and the public URL prefix. Advanced shows all options.")
+                }
+                Section("Website language") {
+                    Picker("Website language", selection: Binding(get: { model.language }, set: { model.language = $0; model.changed() })) {
+                        Text("English").tag("en")
+                        Text("Norsk").tag("nb")
+                    }.pickerStyle(.segmented).disabled(model.busy || !model.ready)
                 }
                 Section {
                     NavigationLink("Templates") {

@@ -1,4 +1,4 @@
-import { escapeHtml, catalogPartials } from "./render.js";
+import { escapeHtml, catalogPartials, siteText } from "./render.js";
 import { renderRequest } from "./c-renderer.js";
 import { uniqueHeadingId } from "./heading-id.js";
 import { localMediaPath, safeLinkHref } from "./rich-text.js";
@@ -108,7 +108,9 @@ export function normalizeProject(input, sanitize, sanitizeShort = sanitize) {
   if (homePageId !== null && !pageRoutes(normalizedPages).some((entry) => entry.record.id === homePageId)) {
     throw new Error("Choose an existing page for the homepage.");
   }
-  return { version: 1, homePageId, pages: normalizedPages, news, media };
+  const language = input.language ?? "en";
+  if (!siteLanguages.includes(language)) throw new Error("Choose a supported website language.");
+  return { version: 1, homePageId, language, pages: normalizedPages, news, media };
 }
 
 export function pageRoutes(pages, ancestors = []) {
@@ -160,10 +162,17 @@ function subpageItems(entry, homeId) {
   return items(top.children, `${top.slug}/`);
 }
 
-const composed = (template, values) => ({ $render: template, values });
+export const siteLanguages = ["en", "nb"];
+const monthsByLanguage = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  nb: ["Januar", "Februar", "Mars", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Desember"],
+};
 
 export function prepareSite(project, catalog, options = {}) {
   const { publicPathPrefix } = normalizePublishingSettings({ publicPathPrefix: options.publicPathPrefix });
+  const language = project.language ?? "en";
+  const t = siteText[language] ?? siteText.en;
+  const composed = (template, values) => ({ $render: template, values: { t, ...values } });
   const homeHref = options.homeHref ?? (publicPathPrefix || "./");
   if (homeHref !== "./" && !safeLinkHref(homeHref)) throw new Error("Invalid website home URL.");
   const partials = catalogPartials(catalog);
@@ -232,7 +241,7 @@ export function prepareSite(project, catalog, options = {}) {
         ...pageLink(page), active: page.id === activeId, current: page.id === currentId,
       })) };
     const hasLandingCover = current?.record.templateId === "landing-page" && Boolean(coverMedia(current.record, project.media));
-    documents.push({ path: file, template: "master", values: { ...extra, ...navigation, title, baseHref: prefix,
+    documents.push({ path: file, template: "master", values: { ...extra, ...navigation, title, baseHref: prefix, lang: language, t,
       hasLandingCover: Boolean(hasLandingCover),
       content, navigation: composed("site-header", navigation) } });
   };
@@ -253,7 +262,7 @@ export function prepareSite(project, catalog, options = {}) {
       cover: image ? { src: `media/${image.filename}`, alt: item.coverAlt ?? "" } : null,
       href: `news/${item.date}/${item.slug}/` };
   });
-  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const monthNames = monthsByLanguage[language] ?? monthsByLanguage.en;
   const archive = new Map();
   for (const item of allItems) {
     const year = item.date.slice(0, 4), month = item.date.slice(5, 7);

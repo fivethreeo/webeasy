@@ -289,6 +289,7 @@
 "Wait for the current operation to finish." = "Wait for the current operation to finish.";
 "Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies." = "Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies.";
 "Website customization" = "Website customization";
+"Website language" = "Website language";
 "Website published, but its change snapshot could not be saved." = "Website published, but its change snapshot could not be saved.";
 "Website published." = "Website published.";
 "Website ready to export." = "Website ready to export.";

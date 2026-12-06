@@ -289,6 +289,7 @@
 "Wait for the current operation to finish." = "Vent til den gjeldende operasjonen er ferdig.";
 "Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies." = "Nettsidens CSS, JavaScript, bilder og skrifter kan tilpasses. Appens interne redigeringsressurser forblir beskyttet. Filer eksporteres bare når du ber om det; vanlig publisering skriver ikke kopier av malkildene.";
 "Website customization" = "Nettsidetilpasning";
+"Website language" = "Språk på nettsted";
 "Website published, but its change snapshot could not be saved." = "Nettsiden er publisert, men kopien for endringssporing kunne ikke lagres.";
 "Website published." = "Nettsiden er publisert.";
 "Website ready to export." = "Nettsiden er klar til eksport.";

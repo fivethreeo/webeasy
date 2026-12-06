@@ -293,6 +293,7 @@ internal object UiCatalog {
         "Wait for the current operation to finish." to R.string.ui_5891ab1a7aca,
         "Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies." to R.string.ui_cc7879c8c756,
         "Website customization" to R.string.ui_85a258d02aa4,
+        "Website language" to R.string.ui_dcdd2d4c15ca,
         "Website published, but its change snapshot could not be saved." to R.string.ui_7e40e49ce25b,
         "Website published." to R.string.ui_5f49da79230f,
         "Website ready to export." to R.string.ui_30dd903ba6dd,

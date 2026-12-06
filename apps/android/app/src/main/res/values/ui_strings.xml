@@ -290,6 +290,7 @@
     <string name="ui_5891ab1a7aca" formatted="false">"Wait for the current operation to finish."</string>
     <string name="ui_cc7879c8c756" formatted="false">"Website CSS, JavaScript, images and fonts can be customized. Native editor resources stay protected. Files are exported only when requested; normal publishing does not write template-source copies."</string>
     <string name="ui_85a258d02aa4" formatted="false">"Website customization"</string>
+    <string name="ui_dcdd2d4c15ca" formatted="false">"Website language"</string>
     <string name="ui_7e40e49ce25b" formatted="false">"Website published, but its change snapshot could not be saved."</string>
     <string name="ui_5f49da79230f" formatted="false">"Website published."</string>
     <string name="ui_30dd903ba6dd" formatted="false">"Website ready to export."</string>
