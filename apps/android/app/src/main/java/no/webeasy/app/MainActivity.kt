@@ -415,6 +415,13 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    private fun newsPath(): String {
+        val map = mapOf('æ' to "ae", 'Æ' to "ae", 'ø' to "o", 'Ø' to "o", 'å' to "a", 'Å' to "a")
+        val slug = (project?.optString("newsLabel") ?: "").map { c -> map[c] ?: if (c in 'a'..'z' || c in '0'..'9') "$c" else if (c in 'A'..'Z') "${c + 32}" else "-" }
+            .joinToString("").replace(Regex("-+"), "-").trim('-')
+        return slug.ifEmpty { "news" }
+    }
+
     private fun changed() {
         project?.let { content ->
             val home = content.optString("homePageId")
@@ -588,7 +595,7 @@ class MainActivity : ComponentActivity() {
                         if (tab == 0) row.path else null, labelWidth)
                     HorizontalDivider(thickness = 0.5.dp)
                 }
-                if (tab == 1) item { OutlinedButton(onClick = { generate(true, path = "news/index.html") }, Modifier.padding(16.dp)) { Text(ui("Latest three news items")) } }
+                if (tab == 1) item { OutlinedButton(onClick = { generate(true, path = "${newsPath()}/index.html") }, Modifier.padding(16.dp)) { Text(ui("Latest three news items")) } }
             }
         }
     }
@@ -1113,7 +1120,7 @@ class MainActivity : ComponentActivity() {
             }
             if (screen.kind in listOf("page", "news")) item {
                 OutlinedButton(onClick = { generate(true, path = if (screen.kind == "news")
-                    "news/${record.getString("date")}/${record.getString("slug")}/index.html" else pagePath(record.getString("id"))) }) { Text(ui("Preview")) }
+                    "${newsPath()}/${record.getString("date")}/${record.getString("slug")}/index.html" else pagePath(record.getString("id"))) }) { Text(ui("Preview")) }
             }
         }
         if (layoutDialog) {

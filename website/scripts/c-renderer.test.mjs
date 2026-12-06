@@ -278,9 +278,26 @@ test("a custom news label replaces the News name in both renderers", async () =>
   const input = { project, catalog };
   const compiled = compileRequest(input);
   assert.deepEqual(native(input, "compile").files, compiled.files);
-  const listing = compiled.files.find(file => file.path === "news/index.html").html;
+  const paths = compiled.files.map(file => file.path);
+  assert.ok(paths.includes("journal/index.html") && paths.some(item => /^journal\/\d{4}\/index\.html$/.test(item)));
+  assert.ok(!paths.some(item => item.startsWith("news/")));
+  const listing = compiled.files.find(file => file.path === "journal/index.html").html;
+  assert.match(listing, /href="journal\/"/);
   assert.match(listing, /<title>Journal<\/title>/);
   assert.match(listing, />Journal<\/a>/);
   assert.match(listing, /<h1>Journal<\/h1>/);
   assert.doesNotMatch(listing, />News</);
+});
+
+test("the news folder is a lowercase transliterated slug of the label and cannot clash with a page", async () => {
+  const catalog = await loadCatalog(path.join(root, "website/src"));
+  const project = await loadProject(path.join(root, "website/src"));
+  project.newsLabel = "Dagbok på Øya!";
+  const input = { project, catalog };
+  const compiled = compileRequest(input);
+  assert.deepEqual(native(input, "compile").files, compiled.files);
+  assert.ok(compiled.files.some(file => file.path === "dagbok-pa-oya/index.html"));
+  project.newsLabel = project.pages[0].slug;
+  assert.throws(() => compileRequest(input), /conflicts with the news section name/);
+  assert.match(native(input, "compile").error, /conflicts with the news section name/);
 });

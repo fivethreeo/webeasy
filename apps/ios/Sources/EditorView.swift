@@ -130,6 +130,16 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
         status = "Local SQLite. Save changes before closing."
     }
 
+    var newsPath: String {
+        let map: [Character: String] = ["æ": "ae", "Æ": "ae", "ø": "o", "Ø": "o", "å": "a", "Å": "a"]
+        let slug = newsLabel.map { c -> String in
+            if let mapped = map[c] { return mapped }
+            guard c.isASCII, c.isLetter || c.isNumber else { return "-" }
+            return c.lowercased()
+        }.joined().split(separator: "-", omittingEmptySubsequences: true).joined(separator: "-")
+        return slug.isEmpty ? "news" : slug
+    }
+
     func changed() {
         if homePageID == nil || pagePath(homePageID!) == nil { homePageID = pages.first?.id }
         revision += 1
@@ -721,7 +731,7 @@ struct EditorView: View {
         NavigationStack {
             List {
                 Text(ui(model.status))
-                if isNews { Button("Latest three news items") { model.site("news/index.html", export: false) } }
+                if isNews { Button("Latest three news items") { model.site("\(model.newsPath)/index.html", export: false) } }
                 if isNews {
                     ForEach(model.news) { node in
                         NavigationLink(node.fields["title"] ?? "Untitled") {
@@ -976,7 +986,7 @@ private struct NativeContentForm: View {
                 Button("Preview page") { model.site(model.pagePath(node.id), export: false) }
             }
             if kind == .news {
-                Button("Preview news") { model.site("news/\(node.fields["date"] ?? "")/\(node.fields["slug"] ?? "")/index.html", export: false) }
+                Button("Preview news") { model.site("\(model.newsPath)/\(node.fields["date"] ?? "")/\(node.fields["slug"] ?? "")/index.html", export: false) }
             }
             Text(ui(model.status))
         }

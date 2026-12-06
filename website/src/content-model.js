@@ -112,6 +112,7 @@ export function normalizeProject(input, sanitize, sanitizeShort = sanitize) {
   if (!siteLanguages.includes(language)) throw new Error("Choose a supported website language.");
   if (input.newsLabel !== undefined && typeof input.newsLabel !== "string") throw new Error("The news label must be text.");
   const newsLabel = (input.newsLabel ?? "").trim();
+  if (normalizedPages.some((page) => page.slug === newsPath(newsLabel))) throw new Error("A page slug conflicts with the news section name.");
   return { version: 1, homePageId, language, newsLabel, pages: normalizedPages, news, media };
 }
 
@@ -164,6 +165,12 @@ function subpageItems(entry, homeId) {
   return items(top.children, `${top.slug}/`);
 }
 
+export const newsPath = (label) => {
+  const map = { "æ": "ae", "Æ": "ae", "ø": "o", "Ø": "o", "å": "a", "Å": "a" };
+  const slug = [...(label ?? "")].map((c) => map[c] ?? (/^[A-Za-z0-9]$/.test(c) ? c.toLowerCase() : "-"))
+    .join("").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  return slug || "news";
+};
 export const siteLanguages = ["en", "nb"];
 const monthsByLanguage = {
   en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
@@ -174,7 +181,8 @@ export function prepareSite(project, catalog, options = {}) {
   const { publicPathPrefix } = normalizePublishingSettings({ publicPathPrefix: options.publicPathPrefix });
   const language = project.language ?? "en";
   const base = siteText[language] ?? siteText.en;
-  const t = { ...base, news: project.newsLabel || base.news };
+  const newsDir = newsPath(project.newsLabel);
+  const t = { ...base, news: project.newsLabel || base.news, newsPath: newsDir };
   const composed = (template, values) => ({ $render: template, values: { t, ...values } });
   const homeHref = options.homeHref ?? (publicPathPrefix || "./");
   if (homeHref !== "./" && !safeLinkHref(homeHref)) throw new Error("Invalid website home URL.");
@@ -237,8 +245,8 @@ export function prepareSite(project, catalog, options = {}) {
     const prefix = "../".repeat(file.split("/").length - 1) || "./";
     const current = pages.find((entry) => entry.record.id === currentId);
     const activeId = current?.ancestors[0]?.id ?? currentId;
-    const newsIndex = file === "news/index.html" || (file === "index.html" && !pages.length);
-    const newsActive = newsIndex || file.startsWith("news/");
+    const newsIndex = file === `${newsDir}/index.html` || (file === "index.html" && !pages.length);
+    const newsActive = newsIndex || file.startsWith(`${newsDir}/`);
     const navigation = { homeHref, homeCurrent: currentId === home?.id && Boolean(home), newsActive, newsCurrent: newsIndex,
       menu: project.pages.filter((page) => page.id !== home?.id).map((page) => ({
         ...pageLink(page), active: page.id === activeId, current: page.id === currentId,
@@ -254,7 +262,7 @@ export function prepareSite(project, catalog, options = {}) {
   }
   const news = sortedNews(project.news);
   for (const item of news) {
-    const file = `news/${item.date}/${item.slug}/index.html`;
+    const file = `${newsDir}/${item.date}/${item.slug}/index.html`;
     const article = recordData(item);
     document(item.title, composed("news", article), file, null, { news: article });
   }
@@ -263,7 +271,7 @@ export function prepareSite(project, catalog, options = {}) {
     return { id: item.id, title: item.title, date: item.date, slug: item.slug,
       html: rich(item.shortContent, homeHref), shortContent: item.shortContent,
       cover: image ? { src: `media/${image.filename}`, alt: item.coverAlt ?? "" } : null,
-      href: `news/${item.date}/${item.slug}/` };
+      href: `${newsDir}/${item.date}/${item.slug}/` };
   });
   const monthNames = monthsByLanguage[language] ?? monthsByLanguage.en;
   const archive = new Map();
@@ -275,23 +283,23 @@ export function prepareSite(project, catalog, options = {}) {
     months.get(month).push(item);
   }
   const monthLabel = (year, month) => `${monthNames[Number(month) - 1]} ${year}`;
-  const years = [...archive].map(([year, months]) => ({ label: year, href: `news/${year}/`,
+  const years = [...archive].map(([year, months]) => ({ label: year, href: `${newsDir}/${year}/`,
     count: [...months.values()].reduce((sum, list) => sum + list.length, 0),
-    months: [...months].map(([month, list]) => ({ label: monthLabel(year, month), href: `news/${year}/${month}/`, count: list.length })) }));
+    months: [...months].map(([month, list]) => ({ label: monthLabel(year, month), href: `${newsDir}/${year}/${month}/`, count: list.length })) }));
   for (const [year, months] of archive) {
-    const newsCrumb = { label: t.news, href: "news/" }, yearCrumb = { label: year, href: `news/${year}/` };
+    const newsCrumb = { label: t.news, href: `${newsDir}/` }, yearCrumb = { label: year, href: `${newsDir}/${year}/` };
     const yearItems = [...months.values()].flat();
     document(year, composed("news-archive", { title: year, crumbs: [newsCrumb], years, items: yearItems }),
-      `news/${year}/index.html`, null, {});
+      `${newsDir}/${year}/index.html`, null, {});
     for (const [month, list] of months) {
       const title = monthLabel(year, month);
       document(title, composed("news-archive", { title, crumbs: [newsCrumb, yearCrumb], years, items: list }),
-        `news/${year}/${month}/index.html`, null, {});
+        `${newsDir}/${year}/${month}/index.html`, null, {});
     }
   }
   const listingValues = { items: allItems.slice(0, 3), allItems, years, hasYears: years.length > 0 };
   const listing = composed("news-index", { ...listingValues, content: composed("news-list", listingValues) });
-  document(t.news, listing, "news/index.html", null, listingValues);
+  document(t.news, listing, `${newsDir}/index.html`, null, listingValues);
   const homepage = homeEntry ? pageContent(homeEntry) : listing;
   document(home?.title ?? t.news, homepage, "index.html", home?.id, home ? { page: recordData(home) } : listingValues);
   return { partials, documents, rawSlots: ["content", "navigation", "html"] };

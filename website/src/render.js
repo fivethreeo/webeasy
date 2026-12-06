@@ -31,7 +31,7 @@ export function renderMaster(source, values, content, navigation, partials = {})
 export function renderCatalog(source, values, partials) {
   return renderRequest({
     partials: { ...partials, _entry: source }, rawSlots: ["content", "navigation", "html"],
-    documents: [{ path: "", template: "_entry", values: { lang: "en", t: siteText.en, ...values } }],
+    documents: [{ path: "", template: "_entry", values: { lang: "en", t: { ...siteText.en, newsPath: "news" }, ...values } }],
   })[0].html;
 }
 
@@ -39,7 +39,7 @@ function renderSlots(source, values, slots, partials) {
   return renderRequest({
     partials: { "site-footer": "", ...partials, _entry: source },
     rawSlots: Object.keys(slots),
-    documents: [{ path: "", template: "_entry", values: { lang: "en", t: siteText.en, ...values, ...slots } }],
+    documents: [{ path: "", template: "_entry", values: { lang: "en", t: { ...siteText.en, newsPath: "news" }, ...values, ...slots } }],
   })[0].html;
 }
 

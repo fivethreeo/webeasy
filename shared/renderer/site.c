@@ -110,6 +110,39 @@ static void flag(struct site *site, cJSON *parent, const char *key, int value)
     set(site, parent, key, cJSON_CreateBool(value));
 }
 
+/* Lowercase ASCII slug of the news label; Norwegian letters are transliterated.
+ * Must match newsPath() in website/src/content-model.js. */
+static void news_slug(const char *label, char *out, size_t size)
+{
+    size_t length = 0;
+    int pending = 0;
+    for (const unsigned char *p = (const unsigned char *)label; *p && length + 4 < size; p++) {
+        const char *piece = NULL;
+        char single[2] = {0, 0};
+        if ((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9')) { single[0] = (char)*p; piece = single; }
+        else if (*p >= 'A' && *p <= 'Z') { single[0] = (char)(*p + 32); piece = single; }
+        else if (*p == 0xc3 && p[1]) {
+            p++;
+            if (*p == 0xa6 || *p == 0x86) piece = "ae";
+            else if (*p == 0xb8 || *p == 0x98) piece = "o";
+            else if (*p == 0xa5 || *p == 0x85) piece = "a";
+        } else if (*p >= 0x80) { while (p[1] && (p[1] & 0xc0) == 0x80) p++; }
+        if (!piece) { pending = length > 0; continue; }
+        if (pending) out[length++] = '-';
+        pending = 0;
+        for (; *piece; piece++) out[length++] = *piece;
+    }
+    out[length] = 0;
+    if (!length) snprintf(out, size, "news");
+}
+
+static void news_path(const struct site *site, char *out, size_t size)
+{
+    const char *label = string(site->project, "newsLabel");
+    if (*label) news_slug(label, out, size);
+    else snprintf(out, size, "news");
+}
+
 static int alpha(unsigned char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
@@ -482,6 +515,13 @@ static cJSON *normalize(struct site *site, const cJSON *input)
     char *label = trim(site, cJSON_IsString(news_label) ? news_label->valuestring : "");
     text(site, project, "newsLabel", label ? label : "");
     free(label);
+    {
+        char np[128];
+        news_path(site, np, sizeof np);
+        const cJSON *top;
+        cJSON_ArrayForEach(top, get(project, "pages"))
+            if (!strcmp(string(top, "slug"), np)) fail(site, "A page slug conflicts with the news section name.");
+    }
     text(site, project, "language", cJSON_IsString(language) ? language->valuestring : "en");
     const cJSON *home_id = get(input, "homePageId");
     if (!home_id || cJSON_IsNull(home_id)) {
@@ -558,6 +598,9 @@ static cJSON *site_text(struct site *site)
     cJSON *t = object(site);
     text(site, t, "home", nb ? "Hjem" : "Home");
     text(site, t, "news", news_label(site));
+    char path[128];
+    news_path(site, path, sizeof path);
+    text(site, t, "newsPath", path);
     text(site, t, "archive", nb ? "Arkiv" : "Archive");
     text(site, t, "noNews", nb ? "Ingen nyheter ennå." : "No news yet.");
     text(site, t, "breadcrumb", nb ? "Brødsmulesti" : "Breadcrumb");
@@ -756,8 +799,11 @@ static void document(struct site *site, const char *title, cJSON *content, const
     const cJSON *current = current_id ? route_entry(site, current_id) : NULL;
     const cJSON *top = cJSON_GetArrayItem(get(current, "ancestors"), 0);
     const char *active_id = top ? string(top, "id") : current_id;
-    int news_index = !strcmp(path, "news/index.html") || (!strcmp(path, "index.html") && !site->routes->child);
-    int news_active = news_index || !strncmp(path, "news/", 5);
+    char np[128], news_file[160];
+    news_path(site, np, sizeof np);
+    snprintf(news_file, sizeof news_file, "%s/index.html", np);
+    int news_index = !strcmp(path, news_file) || (!strcmp(path, "index.html") && !site->routes->child);
+    int news_active = news_index || (!strncmp(path, np, strlen(np)) && path[strlen(np)] == '/');
     cJSON *navigation = object(site), *menu = array(site);
     text(site, navigation, "homeHref", site->home_href);
     flag(site, navigation, "homeCurrent", current_id && site->home && !strcmp(current_id, string(site->home, "id")));
@@ -864,6 +910,9 @@ static void news_archive(struct site *site, const cJSON *all_items, cJSON *years
     static const char *norwegian[] = {"Januar","Februar","Mars","April","Mai","Juni","Juli","August","September","Oktober","November","Desember"};
     const char **names = is_norwegian(site) ? norwegian : english;
     cJSON *archive = array(site);
+    char np[128], news_home[140];
+    news_path(site, np, sizeof np);
+    snprintf(news_home, sizeof news_home, "%s/", np);
     const cJSON *item;
     cJSON_ArrayForEach(item, all_items) {
         const char *date = string(item, "date");
@@ -892,14 +941,14 @@ static void news_archive(struct site *site, const cJSON *all_items, cJSON *years
     cJSON_ArrayForEach(year_entry, archive) {
         const char *year = string(year_entry, "year");
         char href[64];
-        snprintf(href, sizeof href, "news/%s/", year);
+        snprintf(href, sizeof href, "%s/%s/", np, year);
         cJSON *link = archive_link(site, year, href, cJSON_GetArraySize(get(year_entry, "items"))), *months = array(site);
         cJSON_ArrayForEach(month_entry, get(year_entry, "months")) {
             const char *month = string(month_entry, "month");
             int number = atoi(month);
             char label[32], month_href[64];
             snprintf(label, sizeof label, "%s %s", number >= 1 && number <= 12 ? names[number - 1] : month, year);
-            snprintf(month_href, sizeof month_href, "news/%s/%s/", year, month);
+            snprintf(month_href, sizeof month_href, "%s/%s/%s/", np, year, month);
             push(site, months, archive_link(site, label, month_href, cJSON_GetArraySize(get(month_entry, "items"))));
         }
         set(site, link, "months", months);
@@ -909,10 +958,10 @@ static void news_archive(struct site *site, const cJSON *all_items, cJSON *years
         if (*site->error) break;
         const char *year = string(year_entry, "year");
         char href[64], file[64];
-        snprintf(href, sizeof href, "news/%s/", year);
-        snprintf(file, sizeof file, "news/%s/index.html", year);
+        snprintf(href, sizeof href, "%s/%s/", np, year);
+        snprintf(file, sizeof file, "%s/%s/index.html", np, year);
         cJSON *values = object(site), *crumbs = array(site);
-        push(site, crumbs, archive_crumb(site, news_label(site), "news/"));
+        push(site, crumbs, archive_crumb(site, news_label(site), news_home));
         text(site, values, "title", year);
         set(site, values, "crumbs", crumbs);
         set(site, values, "years", copy(site, years));
@@ -923,9 +972,9 @@ static void news_archive(struct site *site, const cJSON *all_items, cJSON *years
             int number = atoi(month);
             char label[32], month_file[64];
             snprintf(label, sizeof label, "%s %s", number >= 1 && number <= 12 ? names[number - 1] : month, year);
-            snprintf(month_file, sizeof month_file, "news/%s/%s/index.html", year, month);
+            snprintf(month_file, sizeof month_file, "%s/%s/%s/index.html", np, year, month);
             values = object(site); crumbs = array(site);
-            push(site, crumbs, archive_crumb(site, news_label(site), "news/"));
+            push(site, crumbs, archive_crumb(site, news_label(site), news_home));
             push(site, crumbs, archive_crumb(site, year, href));
             text(site, values, "title", label);
             set(site, values, "crumbs", crumbs);
@@ -986,11 +1035,15 @@ static cJSON *prepare(struct site *site, const cJSON *input)
         cJSON_ArrayForEach(entry, get(site->project, "news")) sorted[i++] = entry;
         qsort(sorted, (size_t)count, sizeof *sorted, news_compare);
     }
+    char np[128], newsdir[140], news_file[160];
+    news_path(site, np, sizeof np);
+    snprintf(newsdir, sizeof newsdir, "%s/", np);
+    snprintf(news_file, sizeof news_file, "%s/index.html", np);
     cJSON *all_items = array(site), *items = array(site);
     for (int i = 0; sorted && i < count && !*site->error; i++) {
         const cJSON *news = sorted[i];
         char *route = join(site, string(news, "date"), "/", string(news, "slug"));
-        char *file = route ? join(site, "news/", route, "/index.html") : NULL;
+        char *file = route ? join(site, newsdir, route, "/index.html") : NULL;
         cJSON *article = record_data(site, news), *extra = object(site);
         set(site, extra, "news", copy(site, article));
         if (file) document(site, string(news, "title"), compose(site, "news", article), file, NULL, extra);
@@ -1002,7 +1055,7 @@ static cJSON *prepare(struct site *site, const cJSON *input)
         text(site, summary, "html", html ? html : "");
         free(html);
         set(site, summary, "cover", cover_data(site, news));
-        char *href = route ? join(site, "news/", route, "/") : NULL;
+        char *href = route ? join(site, newsdir, route, "/") : NULL;
         text(site, summary, "href", href ? href : "");
         free(href); free(file); free(route);
         if (i < 3) push(site, items, copy(site, summary));
@@ -1018,7 +1071,7 @@ static cJSON *prepare(struct site *site, const cJSON *input)
     cJSON *listing_data = copy(site, listing_values);
     set(site, listing_data, "content", compose(site, "news-list", copy(site, listing_values)));
     cJSON *listing = compose(site, "news-index", listing_data);
-    document(site, news_label(site), copy(site, listing), "news/index.html", NULL, copy(site, listing_values));
+    document(site, news_label(site), copy(site, listing), news_file, NULL, copy(site, listing_values));
     cJSON *extra = site->home ? object(site) : copy(site, listing_values);
     if (site->home) set(site, extra, "page", record_data(site, site->home));
     document(site, site->home ? string(site->home, "title") : news_label(site),
