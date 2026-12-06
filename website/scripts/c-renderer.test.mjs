@@ -270,3 +270,17 @@ test("the project language sets lang, labels and month names in both renderers",
   assert.match(month, /November 2026/);
   assert.throws(() => compileRequest({ project: { ...project, language: "xx" }, catalog }), /supported website language/);
 });
+
+test("a custom news label replaces the News name in both renderers", async () => {
+  const catalog = await loadCatalog(path.join(root, "website/src"));
+  const project = await loadProject(path.join(root, "website/src"));
+  project.newsLabel = "  Journal ";
+  const input = { project, catalog };
+  const compiled = compileRequest(input);
+  assert.deepEqual(native(input, "compile").files, compiled.files);
+  const listing = compiled.files.find(file => file.path === "news/index.html").html;
+  assert.match(listing, /<title>Journal<\/title>/);
+  assert.match(listing, />Journal<\/a>/);
+  assert.match(listing, /<h1>Journal<\/h1>/);
+  assert.doesNotMatch(listing, />News</);
+});

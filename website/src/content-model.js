@@ -110,7 +110,9 @@ export function normalizeProject(input, sanitize, sanitizeShort = sanitize) {
   }
   const language = input.language ?? "en";
   if (!siteLanguages.includes(language)) throw new Error("Choose a supported website language.");
-  return { version: 1, homePageId, language, pages: normalizedPages, news, media };
+  if (input.newsLabel !== undefined && typeof input.newsLabel !== "string") throw new Error("The news label must be text.");
+  const newsLabel = (input.newsLabel ?? "").trim();
+  return { version: 1, homePageId, language, newsLabel, pages: normalizedPages, news, media };
 }
 
 export function pageRoutes(pages, ancestors = []) {
@@ -171,7 +173,8 @@ const monthsByLanguage = {
 export function prepareSite(project, catalog, options = {}) {
   const { publicPathPrefix } = normalizePublishingSettings({ publicPathPrefix: options.publicPathPrefix });
   const language = project.language ?? "en";
-  const t = siteText[language] ?? siteText.en;
+  const base = siteText[language] ?? siteText.en;
+  const t = { ...base, news: project.newsLabel || base.news };
   const composed = (template, values) => ({ $render: template, values: { t, ...values } });
   const homeHref = options.homeHref ?? (publicPathPrefix || "./");
   if (homeHref !== "./" && !safeLinkHref(homeHref)) throw new Error("Invalid website home URL.");
@@ -276,7 +279,7 @@ export function prepareSite(project, catalog, options = {}) {
     count: [...months.values()].reduce((sum, list) => sum + list.length, 0),
     months: [...months].map(([month, list]) => ({ label: monthLabel(year, month), href: `news/${year}/${month}/`, count: list.length })) }));
   for (const [year, months] of archive) {
-    const newsCrumb = { label: "News", href: "news/" }, yearCrumb = { label: year, href: `news/${year}/` };
+    const newsCrumb = { label: t.news, href: "news/" }, yearCrumb = { label: year, href: `news/${year}/` };
     const yearItems = [...months.values()].flat();
     document(year, composed("news-archive", { title: year, crumbs: [newsCrumb], years, items: yearItems }),
       `news/${year}/index.html`, null, {});
@@ -288,9 +291,9 @@ export function prepareSite(project, catalog, options = {}) {
   }
   const listingValues = { items: allItems.slice(0, 3), allItems, years, hasYears: years.length > 0 };
   const listing = composed("news-index", { ...listingValues, content: composed("news-list", listingValues) });
-  document("News", listing, "news/index.html", null, listingValues);
+  document(t.news, listing, "news/index.html", null, listingValues);
   const homepage = homeEntry ? pageContent(homeEntry) : listing;
-  document(home?.title ?? "News", homepage, "index.html", home?.id, home ? { page: recordData(home) } : listingValues);
+  document(home?.title ?? t.news, homepage, "index.html", home?.id, home ? { page: recordData(home) } : listingValues);
   return { partials, documents, rawSlots: ["content", "navigation", "html"] };
 }
 

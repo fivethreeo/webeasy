@@ -477,6 +477,11 @@ static cJSON *normalize(struct site *site, const cJSON *input)
     const cJSON *language = get(input, "language");
     if (language && !cJSON_IsNull(language) && (!cJSON_IsString(language) || (strcmp(language->valuestring, "en") && strcmp(language->valuestring, "nb"))))
         fail(site, "Choose a supported website language.");
+    const cJSON *news_label = get(input, "newsLabel");
+    if (news_label && !cJSON_IsNull(news_label) && !cJSON_IsString(news_label)) fail(site, "The news label must be text.");
+    char *label = trim(site, cJSON_IsString(news_label) ? news_label->valuestring : "");
+    text(site, project, "newsLabel", label ? label : "");
+    free(label);
     text(site, project, "language", cJSON_IsString(language) ? language->valuestring : "en");
     const cJSON *home_id = get(input, "homePageId");
     if (!home_id || cJSON_IsNull(home_id)) {
@@ -541,12 +546,18 @@ static int is_norwegian(const struct site *site)
     return !strcmp(string(site->project, "language"), "nb");
 }
 
+static const char *news_label(const struct site *site)
+{
+    const char *label = string(site->project, "newsLabel");
+    return *label ? label : is_norwegian(site) ? "Nyheter" : "News";
+}
+
 static cJSON *site_text(struct site *site)
 {
     int nb = is_norwegian(site);
     cJSON *t = object(site);
     text(site, t, "home", nb ? "Hjem" : "Home");
-    text(site, t, "news", nb ? "Nyheter" : "News");
+    text(site, t, "news", news_label(site));
     text(site, t, "archive", nb ? "Arkiv" : "Archive");
     text(site, t, "noNews", nb ? "Ingen nyheter ennå." : "No news yet.");
     text(site, t, "breadcrumb", nb ? "Brødsmulesti" : "Breadcrumb");
@@ -901,7 +912,7 @@ static void news_archive(struct site *site, const cJSON *all_items, cJSON *years
         snprintf(href, sizeof href, "news/%s/", year);
         snprintf(file, sizeof file, "news/%s/index.html", year);
         cJSON *values = object(site), *crumbs = array(site);
-        push(site, crumbs, archive_crumb(site, "News", "news/"));
+        push(site, crumbs, archive_crumb(site, news_label(site), "news/"));
         text(site, values, "title", year);
         set(site, values, "crumbs", crumbs);
         set(site, values, "years", copy(site, years));
@@ -914,7 +925,7 @@ static void news_archive(struct site *site, const cJSON *all_items, cJSON *years
             snprintf(label, sizeof label, "%s %s", number >= 1 && number <= 12 ? names[number - 1] : month, year);
             snprintf(month_file, sizeof month_file, "news/%s/%s/index.html", year, month);
             values = object(site); crumbs = array(site);
-            push(site, crumbs, archive_crumb(site, "News", "news/"));
+            push(site, crumbs, archive_crumb(site, news_label(site), "news/"));
             push(site, crumbs, archive_crumb(site, year, href));
             text(site, values, "title", label);
             set(site, values, "crumbs", crumbs);
@@ -1007,10 +1018,10 @@ static cJSON *prepare(struct site *site, const cJSON *input)
     cJSON *listing_data = copy(site, listing_values);
     set(site, listing_data, "content", compose(site, "news-list", copy(site, listing_values)));
     cJSON *listing = compose(site, "news-index", listing_data);
-    document(site, "News", copy(site, listing), "news/index.html", NULL, copy(site, listing_values));
+    document(site, news_label(site), copy(site, listing), "news/index.html", NULL, copy(site, listing_values));
     cJSON *extra = site->home ? object(site) : copy(site, listing_values);
     if (site->home) set(site, extra, "page", record_data(site, site->home));
-    document(site, site->home ? string(site->home, "title") : "News",
+    document(site, site->home ? string(site->home, "title") : news_label(site),
         site->home ? page_content(site, site->home_entry, 0) : copy(site, listing), "index.html",
         site->home ? string(site->home, "id") : NULL, extra);
     cJSON_Delete(listing); cJSON_Delete(listing_values);

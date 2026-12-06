@@ -167,6 +167,7 @@ internal object UiCatalog {
         "Move up" to R.string.ui_c66feb5eb8f2,
         "MP4 is recommended for videos." to R.string.ui_092e077b89e5,
         "News" to R.string.ui_69752f2313b2,
+        "News section name (for example Journal or Blog)" to R.string.ui_36e6bc0c9895,
         "No hosting added" to R.string.ui_b9114a5e8293,
         "No published snapshot recorded yet. Publish successfully from this version to start tracking unpublished changes." to R.string.ui_d3fcf6e07ca0,
         "No unpublished content changes." to R.string.ui_a2078d88ea60,

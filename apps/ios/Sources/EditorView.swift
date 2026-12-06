@@ -76,6 +76,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
     @Published var preview: NativePreview?
     @Published var homePageID: String?
     @Published var language = "en"
+    @Published var newsLabel = ""
     @Published var pendingHostKey: HostKeyApproval?
     let store: ContentStore?
     @Published var catalog: Catalog?
@@ -115,6 +116,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
             news = (project["news"] as? [[String: Any]] ?? []).map { ContentNode($0) }
             homePageID = project["homePageId"] as? String ?? pages.first?.id
             language = project["language"] as? String ?? "en"
+            newsLabel = project["newsLabel"] as? String ?? ""
             savedNodes = try snapshot()
             savedHomePageID = homePageID
             media = project["media"] as? [[String: Any]] ?? []
@@ -301,7 +303,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
     }
 
     private var project: [String: Any] {
-        ["version": 1, "homePageId": homePageID.map { $0 as Any } ?? NSNull(), "language": language, "pages": pages.map(\.json), "news": news.map(\.json), "media": media]
+        ["version": 1, "homePageId": homePageID.map { $0 as Any } ?? NSNull(), "language": language, "newsLabel": newsLabel, "pages": pages.map(\.json), "news": news.map(\.json), "media": media]
     }
 
     private func generate(_ compile: Bool, publicPathPrefix: String? = nil) async throws -> [String: Any] {
@@ -604,6 +606,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
                 media = restored["media"] as? [[String: Any]] ?? []
                 homePageID = restored["homePageId"] as? String ?? pages.first?.id
                 language = restored["language"] as? String ?? "en"
+                newsLabel = restored["newsLabel"] as? String ?? ""
                 catalog = try JSONDecoder().decode(Catalog.self, from: catalogData)
                 savedProject = data; publishedProject = published
                 savedNodes = try snapshot(); savedHomePageID = homePageID
@@ -768,6 +771,8 @@ struct EditorView: View {
                         Text("English").tag("en")
                         Text("Norsk").tag("nb")
                     }.pickerStyle(.segmented).disabled(model.busy || !model.ready)
+                    TextField("News section name (for example Journal or Blog)", text: Binding(get: { model.newsLabel },
+                        set: { model.newsLabel = String($0.prefix(40)); model.changed() })).disabled(model.busy || !model.ready)
                 }
                 Section {
                     NavigationLink("Templates") {

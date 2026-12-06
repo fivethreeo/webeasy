@@ -632,6 +632,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Text(ui("Simple hides sections, covers, template loading, the upload subfolder, and the public URL prefix. Advanced shows all options."))
+            var newsLabel by remember { mutableStateOf(project?.optString("newsLabel") ?: "") }
+            OutlinedTextField(value = newsLabel, onValueChange = {
+                newsLabel = it.take(40); project?.put("newsLabel", newsLabel); changed()
+            }, enabled = ready && !busy && project != null, singleLine = true, label = { Text(ui("News section name (for example Journal or Blog)")) })
             Text(ui("Website language"), style = MaterialTheme.typography.titleMedium)
             val language = revision.let { project?.optString("language", "en") ?: "en" }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

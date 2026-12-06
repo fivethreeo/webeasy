@@ -163,6 +163,7 @@
 "Move up" = "Flytt opp";
 "MP4 is recommended for videos." = "MP4 anbefales for videoer.";
 "News" = "Nyheter";
+"News section name (for example Journal or Blog)" = "Navn på nyhetsdelen (for eksempel Journal eller Blogg)";
 "No hosting added" = "Ingen server lagt til";
 "No published snapshot recorded yet. Publish successfully from this version to start tracking unpublished changes." = "Ingen publisert kopi er registrert ennå. Publiser fra denne versjonen for å begynne å spore upubliserte endringer.";
 "No unpublished content changes." = "Ingen upubliserte innholdsendringer.";

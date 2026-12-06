@@ -201,8 +201,9 @@ class ContentStore(private val context: Context) :
             ?: pages.objects().firstOrNull()?.getString("id")
         val news = rows(db, "SELECT id, title, slug, date, content, COALESCE(cover_media_id, '') AS coverMediaId, cover_alt AS coverAlt, short_content AS shortContent FROM news ORDER BY date DESC, slug")
         news.objects().forEach { related(db, it, "news") }
+        val newsLabel = rows(db, "SELECT value FROM metadata WHERE key = 'news_label'").objects().firstOrNull()?.getString("value") ?: ""
         val language = rows(db, "SELECT value FROM metadata WHERE key = 'language'").objects().firstOrNull()?.getString("value") ?: "en"
-        return JSONObject().put("version", 1).put("homePageId", home ?: JSONObject.NULL).put("language", language).put("pages", pages).put("news", news)
+        return JSONObject().put("version", 1).put("homePageId", home ?: JSONObject.NULL).put("language", language).put("newsLabel", newsLabel).put("pages", pages).put("news", news)
             .put("media", rows(db, "SELECT id, filename, mime_type AS mimeType, original_name AS originalName, size FROM media ORDER BY id"))
     }
 
@@ -395,6 +396,8 @@ class ContentStore(private val context: Context) :
         db.delete("pages", null, null)
         db.delete("news", null, null)
         writePages(db, project.getJSONArray("pages"), null)
+        db.delete("metadata", "key = ?", arrayOf("news_label"))
+        db.execSQL("INSERT INTO metadata (key, value) VALUES ('news_label', ?)", arrayOf(project.optString("newsLabel", "").trim()))
         db.delete("metadata", "key = ?", arrayOf("language"))
         val language = project.optString("language", "en")
         require(language == "en" || language == "nb") { "Choose a supported website language." }

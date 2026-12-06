@@ -164,6 +164,7 @@
     <string name="ui_c66feb5eb8f2" formatted="false">"Move up"</string>
     <string name="ui_092e077b89e5" formatted="false">"MP4 is recommended for videos."</string>
     <string name="ui_69752f2313b2" formatted="false">"News"</string>
+    <string name="ui_36e6bc0c9895" formatted="false">"News section name (for example Journal or Blog)"</string>
     <string name="ui_b9114a5e8293" formatted="false">"No hosting added"</string>
     <string name="ui_d3fcf6e07ca0" formatted="false">"No published snapshot recorded yet. Publish successfully from this version to start tracking unpublished changes."</string>
     <string name="ui_a2078d88ea60" formatted="false">"No unpublished content changes."</string>
