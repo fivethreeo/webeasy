@@ -896,6 +896,7 @@ private struct NativeContentForm: View {
     @Environment(\.dismiss) private var dismiss
 
     private func back() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         guard !model.busy else { return }
         if (kind == .page || kind == .news) && model.hasChanges(node) { confirmingBack = true }
         else { dismiss() }
@@ -1003,7 +1004,7 @@ private struct NativeContentForm: View {
         }
         .navigationTitle(node.fields[kind == .page || kind == .news ? "title" : "heading"] ?? "Content")
             .globalActions(model)
-        .navigationBarBackButtonHidden(kind == .page || kind == .news)
+        .navigationBarBackButtonHidden(true)
         .alert("Save changes?", isPresented: $confirmingBack) {
             Button("Save") { model.save(afterSaved: { dismiss() }) }
                 .disabled(!model.ready || model.busy)
@@ -1018,7 +1019,10 @@ private struct NativeContentForm: View {
                     .navigationTitle(ui(editingShort ? "Short content" : kind == .news ? "Long content" : "Content"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        Button("Done") { editingContent = false }
+                        Button("Done") {
+                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                            editingContent = false
+                        }
                         Button("Save") { model.save() }.disabled(!model.ready || model.busy)
                     }
             }
@@ -1049,10 +1053,8 @@ private struct NativeContentForm: View {
             }
         }
         .toolbar {
-            if kind == .page || kind == .news {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: back) { Label("Back", systemImage: "chevron.left") }.disabled(model.busy)
-                }
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: back) { Label("Back", systemImage: "chevron.left") }.disabled(model.busy)
             }
         }
     }
