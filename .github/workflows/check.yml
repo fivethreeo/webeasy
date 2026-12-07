@@ -89,6 +89,7 @@ jobs:
                      if device["isAvailable"] and device["name"].startswith("iPhone")))
           ')
           echo "device=$device" >> "$GITHUB_OUTPUT"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
       - name: Test directory and backup paths on iOS

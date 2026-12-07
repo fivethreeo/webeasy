@@ -25,7 +25,10 @@ final class AsideSaveTests: XCTestCase {
         field.tap()
         field.typeText(contentMarker)
         let editorBar = app.navigationBars["Content"]
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         editorBar.buttons["Save"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Save should dismiss the rich-text keyboard")
         editorBar.buttons["Back"].tap()
         XCTAssertTrue(editContent.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Saved locally to SQLite."].waitForExistence(timeout: 10))
@@ -35,7 +38,9 @@ final class AsideSaveTests: XCTestCase {
         heading.tap()
         heading.typeText(" updated")
         let asideBar = app.navigationBars.element(boundBy: 0)
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         asideBar.buttons["Save"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "Save should dismiss the heading keyboard")
         asideBar.buttons["Back"].tap()
         XCTAssertTrue(app.navigationBars[sectionTitle].waitForExistence(timeout: 10))
 
