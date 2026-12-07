@@ -783,6 +783,7 @@ struct EditorView: View {
                             }
                             .padding(.leading, CGFloat(row.depth) * 20)
                         }
+                        .accessibilityIdentifier("page-\(row.node.id)")
                     }
                     .onDelete { offsets in
                         model.removePages(Set(offsets.map { rows[$0].node.id }))
@@ -1024,6 +1025,7 @@ private struct NativeContentForm: View {
                 Section("Sections") {
                     ForEach(node.sections) { section in
                         NavigationLink(section.fields["heading"] ?? "Section", value: ContentRoute(node: section, kind: .section))
+                            .accessibilityIdentifier("section-\(section.id)")
                     }
                     .onDelete { node.sections.remove(atOffsets: $0); model.changed() }
                     .onMove { node.sections.move(fromOffsets: $0, toOffset: $1); model.changed() }

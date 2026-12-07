@@ -5,12 +5,15 @@ final class AsideSaveTests: XCTestCase {
     func testSaveAndBackFromNestedAside() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-advancedUI", "YES", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-AppleLanguages", "(en)"]
         app.launch()
 
         let sectionTitle = "Ta den rolige veien"
         let asideTitle = "I felt"
-        openStarterSection(in: app, title: sectionTitle)
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["Advanced"].tap()
+        app.tabBars.buttons["Pages"].tap()
+        openStarterSection(in: app)
         app.staticTexts[asideTitle].tap()
         let editContent = app.staticTexts["Edit content"]
         XCTAssertTrue(editContent.waitForExistence(timeout: 10))
@@ -38,7 +41,7 @@ final class AsideSaveTests: XCTestCase {
 
         app.terminate()
         app.launch()
-        openStarterSection(in: app, title: sectionTitle)
+        openStarterSection(in: app)
         let updatedAside = app.staticTexts["\(asideTitle) updated"]
         XCTAssertTrue(updatedAside.waitForExistence(timeout: 10))
         updatedAside.tap()
@@ -49,13 +52,14 @@ final class AsideSaveTests: XCTestCase {
     }
 
     @MainActor
-    private func openStarterSection(in app: XCUIApplication, title: String) {
-        let home = app.staticTexts["Hjem"]
+    private func openStarterSection(in app: XCUIApplication) {
+        let home = app.descendants(matching: .any)["page-1a051add-64c4-481c-b489-237aa50ec186"].firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 20))
         home.tap()
-        let section = app.staticTexts[title]
-        if !section.isHittable { app.swipeUp() }
-        XCTAssertTrue(section.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Små reiser, nøye lagt merke til."].waitForExistence(timeout: 10))
+        let section = app.descendants(matching: .any)["section-cd1c30e6-38a2-54c3-9c71-90151a270a64"].firstMatch
+        for _ in 0..<4 where !section.exists || !section.isHittable { app.swipeUp() }
+        XCTAssertTrue(section.isHittable, app.debugDescription)
         section.tap()
     }
 }
