@@ -1003,7 +1003,7 @@ private struct NativeContentForm: View {
         }
         .navigationTitle(node.fields[kind == .page || kind == .news ? "title" : "heading"] ?? "Content")
             .globalActions(model)
-        .navigationBarBackButtonHidden(true)
+        .navigationBarBackButtonHidden(kind == .page || kind == .news)
         .alert("Save changes?", isPresented: $confirmingBack) {
             Button("Save") { model.save(afterSaved: { dismiss() }) }
                 .disabled(!model.ready || model.busy)
@@ -1049,8 +1049,10 @@ private struct NativeContentForm: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(action: back) { Label("Back", systemImage: "chevron.left") }.disabled(model.busy)
+            if kind == .page || kind == .news {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: back) { Label("Back", systemImage: "chevron.left") }.disabled(model.busy)
+                }
             }
         }
     }
