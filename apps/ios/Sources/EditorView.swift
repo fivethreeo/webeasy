@@ -140,6 +140,12 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
         return slug.isEmpty ? "news" : slug
     }
 
+    func mediaImage(_ id: String) -> UIImage? {
+        guard let filename = media.first(where: { $0["id"] as? String == id })?["filename"] as? String,
+              let directory = store?.mediaDirectory else { return nil }
+        return UIImage(contentsOfFile: directory.appendingPathComponent(filename).path)
+    }
+
     func changed() {
         if homePageID == nil || pagePath(homePageID!) == nil { homePageID = pages.first?.id }
         revision += 1
@@ -942,7 +948,12 @@ private struct NativeContentForm: View {
             if model.advancedUI && (kind == .page || kind == .news) {
                 Section("Cover image (optional)") {
                     let coverID = node.fields["coverMediaId"] ?? ""
-                    if !coverID.isEmpty { Text("Cover selected") }
+                    if !coverID.isEmpty {
+                        Text("Cover selected")
+                        if let image = model.mediaImage(coverID) {
+                            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240).accessibilityHidden(true)
+                        }
+                    }
                     Button(ui(coverID.isEmpty ? "Add cover image" : "Replace cover image")) {
                         coverOptions = nil; editingCover = true
                     }.disabled(model.busy)

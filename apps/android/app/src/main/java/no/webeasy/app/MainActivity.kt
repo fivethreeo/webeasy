@@ -16,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,8 @@ import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -1080,7 +1083,7 @@ class MainActivity : ComponentActivity() {
                     Text(ui("Cover image (optional)"), style = MaterialTheme.typography.titleMedium)
                     val coverId = record.optString("coverMediaId")
                     val media = project?.getJSONArray("media")?.records()?.find { it.getString("id") == coverId }
-                    if (media != null) Text(media.getString("filename"))
+                    if (media != null) { Text(media.getString("filename")); CoverPreview(media.getString("filename")) }
                     OutlinedButton(onClick = { pendingMediaDetails = PendingMediaDetails("cover", "image", null, record) }, enabled = !busy) {
                         Text(ui(if (coverId.isEmpty()) "Add cover image" else "Replace cover image"))
                     }
@@ -1142,6 +1145,21 @@ class MainActivity : ComponentActivity() {
                 }) { Text(ui("Select")) } },
                 dismissButton = { OutlinedButton(onClick = { dateDialog = false }) { Text(ui("Cancel")) } }) { DatePicker(state = dateState) }
         }
+    }
+
+    @Composable
+    private fun CoverPreview(filename: String) {
+        val bitmap = remember(filename) {
+            runCatching {
+                val file = File(store.mediaDirectory, filename)
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 1200) sample *= 2
+                android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+            }.getOrNull()
+        }
+        if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 240.dp), contentScale = ContentScale.Fit)
     }
 
     @Composable
