@@ -189,7 +189,7 @@ class ContentStoreTest {
     fun seedsOwnedContentAndReopeningPreservesChangesAndDeletion() {
         val project = store.project()
         val page = project.getJSONArray("pages").getJSONObject(0)
-        assertEquals("woodland-path", project.getJSONArray("pages").getJSONObject(1).getJSONArray("children").getJSONObject(0).getString("slug"))
+        assertEquals("skogsstien", project.getJSONArray("pages").getJSONObject(1).getJSONArray("children").getJSONObject(0).getString("slug"))
         assertEquals(1, page.getJSONArray("sections").getJSONObject(0).getJSONArray("asides").length())
         page.put("title", "Locally edited")
         store.save(project)

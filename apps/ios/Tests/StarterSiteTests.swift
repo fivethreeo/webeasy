@@ -12,8 +12,8 @@ struct StarterSiteTests {
         let project = try store!.project()
         let pages = project["pages"] as! [[String: Any]]
         precondition(pages.count == 4)
-        precondition((pages[1]["children"] as! [[String: Any]]).count == 1)
-        precondition((project["news"] as! [[String: Any]]).count == 3)
+        precondition((pages[1]["children"] as! [[String: Any]]).count == 3)
+        precondition((project["news"] as! [[String: Any]]).count == 10)
         let media = project["media"] as! [[String: Any]]
         precondition(media.count == 5)
         for record in media {
