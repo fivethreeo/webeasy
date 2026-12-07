@@ -382,6 +382,7 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
 
     func save(afterSaved: (() -> Void)? = nil) {
         guard !busy, ready, let store else { return }
+        endEditing()
         resolveSlugConflicts()
         busy = true
         let savedRevision = revision
