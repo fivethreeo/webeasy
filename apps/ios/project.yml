@@ -86,3 +86,21 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSCameraUsageDescription: Take a picture of your hosting setup QR code.
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: Publish your website to hosting on your local network.
+  WebeasyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Webeasy
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        TEST_TARGET_NAME: Webeasy
+schemes:
+  Webeasy:
+    build:
+      targets:
+        Webeasy: all
+    test:
+      targets: [WebeasyUITests]

@@ -107,5 +107,15 @@ jobs:
       - run: brew install xcodegen
       - run: xcodegen generate
         working-directory: apps/ios
-      - run: xcodebuild -project Webeasy.xcodeproj -scheme Webeasy -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+      - name: Test saving and leaving a nested aside
+        run: |
+          device=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(device["udid"] for runtime, entries in reversed(list(devices.items()))
+                     if ".iOS-" in runtime for device in entries
+                     if device["isAvailable"] and device["name"].startswith("iPhone")))
+          ')
+          xcodebuild -project Webeasy.xcodeproj -scheme Webeasy -configuration Debug \
+            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO test
         working-directory: apps/ios
