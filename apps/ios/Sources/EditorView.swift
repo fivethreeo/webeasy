@@ -792,7 +792,11 @@ struct EditorView: View {
             }
             .navigationDestination(for: ContentRoute.self) { route in
                 let pop = {
-                    if path.wrappedValue.last == route { path.wrappedValue.removeLast() }
+                    guard path.wrappedValue.last == route else { return }
+                    // UIKit can hang while adjusting scroll insets during an animated pop.
+                    var transaction = Transaction(animation: nil)
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { path.wrappedValue.removeLast() }
                 }
                 if let richText = route.richText {
                     let key = richText == .short ? "shortContent" : "content"
