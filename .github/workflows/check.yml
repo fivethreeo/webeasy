@@ -78,36 +78,8 @@ jobs:
           mkdir -p dist/native-renderer-tests
           swiftc -swift-version 6 -import-objc-header apps/ios/Sources/Webeasy-Bridging-Header.h apps/ios/Sources/ContentError.swift apps/ios/Sources/NativeRenderer.swift apps/ios/Tests/NativeRendererTests.swift dist/renderer/native-lib/libwebeasy.a -o dist/native-renderer-tests/swift-tests
           dist/native-renderer-tests/swift-tests
-      - name: Test directory and backup paths on iOS
-        run: |
-          device=$(xcrun simctl list devices available --json | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          print(next(device["udid"] for runtime, entries in devices.items()
-                     if ".iOS-" in runtime for device in entries if device["isAvailable"]))
-          ')
-          xcrun simctl boot "$device"
-          trap 'xcrun simctl shutdown "$device"' EXIT
-          xcrun simctl bootstatus "$device" -b
-          xcrun --sdk iphonesimulator swiftc -swift-version 6 \
-            -target "$(uname -m)-apple-ios17.0-simulator" \
-            -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-            apps/ios/Sources/ContentError.swift apps/ios/Sources/CustomizationAssets.swift \
-            apps/ios/Sources/DirectoryTools.swift apps/ios/Sources/HostingDirectory.swift \
-            apps/ios/Tests/DirectoryToolsTests.swift -o "$RUNNER_TEMP/webeasy-directory-ios-tests"
-          xcrun simctl spawn "$device" "$RUNNER_TEMP/webeasy-directory-ios-tests"
-          xcrun --sdk iphonesimulator swiftc -swift-version 6 \
-            -target "$(uname -m)-apple-ios17.0-simulator" \
-            -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
-            apps/ios/Sources/ContentError.swift apps/ios/Sources/CustomizationAssets.swift \
-            apps/ios/Sources/DirectoryTools.swift apps/ios/Sources/HostingDirectory.swift \
-            apps/ios/Sources/Catalog.swift apps/ios/Sources/WebsiteFiles.swift apps/ios/Sources/ContentStore.swift \
-            apps/ios/Tests/StarterSiteTests.swift -o "$RUNNER_TEMP/webeasy-starter-ios-tests"
-          xcrun simctl spawn "$device" "$RUNNER_TEMP/webeasy-starter-ios-tests" "$GITHUB_WORKSPACE/apps/ios/Resources/Website"
-      - run: brew install xcodegen
-      - run: xcodegen generate
-        working-directory: apps/ios
-      - name: Test saving and leaving a nested aside
+      - name: Boot iOS simulator
+        id: simulator
         run: |
           device=$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
@@ -116,13 +88,62 @@ jobs:
                      if ".iOS-" in runtime for device in entries
                      if device["isAvailable"] and device["name"].startswith("iPhone")))
           ')
-          build_args=(-project Webeasy.xcodeproj -scheme Webeasy -configuration Debug
-            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO)
-          xcodebuild "${build_args[@]}" build-for-testing
+          echo "device=$device" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
-          xcrun simctl io "$device" recordVideo --codec=h264 "$RUNNER_TEMP/aside-save.mp4" &
+      - name: Test directory and backup paths on iOS
+        env:
+          DEVICE: ${{ steps.simulator.outputs.device }}
+        run: |
+          xcrun --sdk iphonesimulator swiftc -swift-version 6 \
+            -target "$(uname -m)-apple-ios17.0-simulator" \
+            -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+            apps/ios/Sources/ContentError.swift apps/ios/Sources/CustomizationAssets.swift \
+            apps/ios/Sources/DirectoryTools.swift apps/ios/Sources/HostingDirectory.swift \
+            apps/ios/Tests/DirectoryToolsTests.swift -o "$RUNNER_TEMP/webeasy-directory-ios-tests"
+          xcrun simctl spawn "$DEVICE" "$RUNNER_TEMP/webeasy-directory-ios-tests"
+          xcrun --sdk iphonesimulator swiftc -swift-version 6 \
+            -target "$(uname -m)-apple-ios17.0-simulator" \
+            -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+            apps/ios/Sources/ContentError.swift apps/ios/Sources/CustomizationAssets.swift \
+            apps/ios/Sources/DirectoryTools.swift apps/ios/Sources/HostingDirectory.swift \
+            apps/ios/Sources/Catalog.swift apps/ios/Sources/WebsiteFiles.swift apps/ios/Sources/ContentStore.swift \
+            apps/ios/Tests/StarterSiteTests.swift -o "$RUNNER_TEMP/webeasy-starter-ios-tests"
+          xcrun simctl spawn "$DEVICE" "$RUNNER_TEMP/webeasy-starter-ios-tests" "$GITHUB_WORKSPACE/apps/ios/Resources/Website"
+      - run: brew install xcodegen
+      - run: xcodegen generate
+        working-directory: apps/ios
+      - name: Test saving and leaving a nested aside
+        timeout-minutes: 30
+        env:
+          DEVICE: ${{ steps.simulator.outputs.device }}
+        run: |
+          derived="$RUNNER_TEMP/webeasy-ui-build"
+          build_args=(-project Webeasy.xcodeproj -scheme Webeasy -configuration Debug
+            -destination "platform=iOS Simulator,id=$DEVICE" -parallel-testing-enabled NO
+            -derivedDataPath "$derived")
+          xcodebuild "${build_args[@]}" build-for-testing
+          xcrun simctl io "$DEVICE" recordVideo --codec=h264 "$RUNNER_TEMP/aside-save.mp4" &
           recorder=$!
           trap 'kill -INT "$recorder" 2>/dev/null || true; wait "$recorder" || true' EXIT
+          # Seed the app before entering Xcode's launch deadline.
+          xcrun simctl install "$DEVICE" "$derived/Build/Products/Debug-iphonesimulator/Webeasy.app"
+          xcrun simctl launch "$DEVICE" no.webeasy.app
+          container=$(xcrun simctl get_app_container "$DEVICE" no.webeasy.app data)
+          database="$container/Library/Application Support/Webeasy/webeasy.sqlite"
+          seeded=
+          for attempt in {1..90}; do
+            if [[ -f "$database" ]]; then
+              seeded=$(sqlite3 -readonly "$database" "SELECT value FROM metadata WHERE key = 'seeded';" 2>/dev/null || true)
+              if [[ "$seeded" == 1 ]]; then break; fi
+            fi
+            sleep 2
+          done
+          if [[ "$seeded" != 1 ]]; then
+            echo "::error::Webeasy did not finish seeding within three minutes."
+            exit 1
+          fi
+          xcrun simctl terminate "$DEVICE" no.webeasy.app
           xcodebuild "${build_args[@]}" -resultBundlePath "$RUNNER_TEMP/aside-save.xcresult" test-without-building
         working-directory: apps/ios
       - uses: actions/upload-artifact@v4
@@ -132,3 +153,8 @@ jobs:
           path: |
             ${{ runner.temp }}/aside-save.mp4
             ${{ runner.temp }}/aside-save.xcresult
+      - name: Shut down iOS simulator
+        if: always() && steps.simulator.outputs.device != ''
+        env:
+          DEVICE: ${{ steps.simulator.outputs.device }}
+        run: xcrun simctl shutdown "$DEVICE"
