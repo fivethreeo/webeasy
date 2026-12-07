@@ -42,7 +42,30 @@ final class ContentNode: ObservableObject, Identifiable {
     }
 }
 
-enum ContentKind: Equatable { case page, news, section, aside }
+enum ContentKind: Hashable { case page, news, section, aside }
+
+private struct ContentRoute: Hashable {
+    enum RichText: Hashable { case body, short }
+
+    let node: ContentNode
+    let kind: ContentKind
+    var richText: RichText? = nil
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.node === rhs.node && lhs.kind == rhs.kind && lhs.richText == rhs.richText
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(ObjectIdentifier(node))
+        hasher.combine(kind)
+        hasher.combine(richText)
+    }
+}
+
+@MainActor
+private func endEditing() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
 
 struct NativePreview: Identifiable {
     let id = UUID()
@@ -670,6 +693,8 @@ final class NativeEditorModel: NSObject, ObservableObject, WKNavigationDelegate 
 struct EditorView: View {
     @StateObject private var model = NativeEditorModel()
     @State private var selectedBackup: DirectoryTools.Backup?
+    @State private var pageRoutes: [ContentRoute] = []
+    @State private var newsRoutes: [ContentRoute] = []
 
     var body: some View {
         tabs
@@ -677,13 +702,17 @@ struct EditorView: View {
 
     private var tabs: some View {
         TabView {
-            contentList(news: false).tabItem { Label("Pages", systemImage: "doc") }
-            contentList(news: true).tabItem { Label("News", systemImage: "newspaper") }
+            contentList(news: false, path: $pageRoutes).tabItem { Label("Pages", systemImage: "doc") }
+            contentList(news: true, path: $newsRoutes).tabItem { Label("News", systemImage: "newspaper") }
             settings().tabItem { Label("Settings", systemImage: "gearshape") }
             ChangesView(model: model).tabItem { Label("Changes", systemImage: "list.bullet.rectangle") }
             HostingView(model: model).tabItem { Label("Hosting", systemImage: "network") }
         }
         .id(model.restoreRevision)
+        .onChange(of: model.restoreRevision) {
+            pageRoutes = []
+            newsRoutes = []
+        }
         .alert(model.hasHosting ? "Publish website?" : "No hosting added", isPresented: $model.confirmingPublish) {
             if model.hasHosting {
                 Button("Publish") { model.site(nil, export: false, publish: true) }
@@ -733,25 +762,21 @@ struct EditorView: View {
         }
     }
 
-    private func contentList(news isNews: Bool) -> some View {
-        NavigationStack {
+    private func contentList(news isNews: Bool, path: Binding<[ContentRoute]>) -> some View {
+        NavigationStack(path: path) {
             List {
                 Text(ui(model.status))
                 if isNews { Button("Latest three news items") { model.site("\(model.newsPath)/index.html", export: false) } }
                 if isNews {
                     ForEach(model.news) { node in
-                        NavigationLink(node.fields["title"] ?? "Untitled") {
-                            NativeContentForm(node: node, kind: .news, model: model)
-                        }
+                        NavigationLink(node.fields["title"] ?? "Untitled", value: ContentRoute(node: node, kind: .news))
                     }
                     .onDelete { offsets in model.news.remove(atOffsets: offsets); model.changed() }
                     .onMove { source, destination in model.news.move(fromOffsets: source, toOffset: destination); model.changed() }
                 } else {
                     let rows = pageRows(model.pages, depth: 0, prefix: "")
                     ForEach(rows) { row in
-                        NavigationLink {
-                            NativeContentForm(node: row.node, kind: .page, model: model)
-                        } label: {
+                        NavigationLink(value: ContentRoute(node: row.node, kind: .page)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(row.node.fields["menuTitle"] ?? row.node.fields["title"] ?? "Untitled")
                                 Text(row.path).font(.caption).foregroundStyle(.secondary)
@@ -762,6 +787,35 @@ struct EditorView: View {
                     .onDelete { offsets in
                         model.removePages(Set(offsets.map { rows[$0].node.id }))
                     }
+                }
+            }
+            .navigationDestination(for: ContentRoute.self) { route in
+                let pop = {
+                    if path.wrappedValue.last == route { path.wrappedValue.removeLast() }
+                }
+                if let richText = route.richText {
+                    let key = richText == .short ? "shortContent" : "content"
+                    let content = Binding(
+                        get: { route.node.fields[key] ?? "" },
+                        set: { model.updateText(route.node, kind: route.kind, key: key, value: $0) }
+                    )
+                    NativeRichField(content: content, model: model, paragraphsOnly: richText == .short)
+                        .navigationTitle(ui(richText == .short ? "Short content" : route.kind == .news ? "Long content" : "Content"))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .navigationBarBackButtonHidden(true)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button {
+                                    endEditing()
+                                    pop()
+                                } label: { Label("Back", systemImage: "chevron.left") }
+                            }
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Save") { model.save() }.disabled(!model.ready || model.busy)
+                            }
+                        }
+                } else {
+                    NativeContentForm(node: route.node, kind: route.kind, model: model, goBack: pop)
                 }
             }
             .navigationTitle(ui(isNews ? "News" : "Pages"))
@@ -887,19 +941,17 @@ private struct NativeContentForm: View {
     @ObservedObject var node: ContentNode
     let kind: ContentKind
     @ObservedObject var model: NativeEditorModel
-    @State private var editingContent = false
-    @State private var editingShort = false
+    let goBack: () -> Void
     @State private var editingCover = false
     @State private var pickingCover = false
     @State private var coverOptions: NativeCoverOptions?
     @State private var confirmingBack = false
-    @Environment(\.dismiss) private var dismiss
+    private var confirmsChanges: Bool { kind == .page || kind == .news }
 
     private func back() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        guard !model.busy else { return }
-        if (kind == .page || kind == .news) && model.hasChanges(node) { confirmingBack = true }
-        else { dismiss() }
+        endEditing()
+        if confirmsChanges && model.hasChanges(node) { confirmingBack = true }
+        else { goBack() }
     }
 
     private func text(_ key: String) -> Binding<String> {
@@ -938,12 +990,14 @@ private struct NativeContentForm: View {
                 if kind == .section { LabeledTextField(title: "Subheading (optional)", text: text("subheading")) }
             }
             Section(kind == .news ? "Short content" : "Content") {
-                Button(ui(kind == .news ? "Edit short content" : "Edit content")) { editingShort = kind == .news; editingContent = true }
+                NavigationLink(value: ContentRoute(node: node, kind: kind, richText: kind == .news ? .short : .body)) {
+                    Text(ui(kind == .news ? "Edit short content" : "Edit content"))
+                }
                 if kind == .news { Text("Paragraphs and inline formatting only, including links.") }
             }
             if kind == .news {
                 Section("Long content") {
-                    Button("Edit long content") { editingShort = false; editingContent = true }
+                    NavigationLink("Edit long content", value: ContentRoute(node: node, kind: kind, richText: .body))
                 }
             }
             if model.advancedUI && (kind == .page || kind == .news) {
@@ -969,7 +1023,7 @@ private struct NativeContentForm: View {
             if model.advancedUI && (kind == .page || kind == .news) {
                 Section("Sections") {
                     ForEach(node.sections) { section in
-                        NavigationLink(section.fields["heading"] ?? "Section") { NativeContentForm(node: section, kind: .section, model: model) }
+                        NavigationLink(section.fields["heading"] ?? "Section", value: ContentRoute(node: section, kind: .section))
                     }
                     .onDelete { node.sections.remove(atOffsets: $0); model.changed() }
                     .onMove { node.sections.move(fromOffsets: $0, toOffset: $1); model.changed() }
@@ -979,7 +1033,8 @@ private struct NativeContentForm: View {
             if kind != .aside {
                 Section("Asides") {
                     ForEach(node.asides) { aside in
-                        NavigationLink(aside.fields["heading"].flatMap { $0.isEmpty ? nil : $0 } ?? "Aside") { NativeContentForm(node: aside, kind: .aside, model: model) }
+                        NavigationLink(aside.fields["heading"].flatMap { $0.isEmpty ? nil : $0 } ?? "Aside",
+                                       value: ContentRoute(node: aside, kind: .aside))
                     }
                     .onDelete { node.asides.remove(atOffsets: $0); model.changed() }
                     .onMove { node.asides.move(fromOffsets: $0, toOffset: $1); model.changed() }
@@ -989,7 +1044,7 @@ private struct NativeContentForm: View {
             if kind == .page {
                 Section("Subpages") {
                     ForEach(node.children) { child in
-                        NavigationLink(child.fields["menuTitle"] ?? "Page") { NativeContentForm(node: child, kind: .page, model: model) }
+                        NavigationLink(child.fields["menuTitle"] ?? "Page", value: ContentRoute(node: child, kind: .page))
                     }
                     .onDelete { node.children.remove(atOffsets: $0); model.changed() }
                     .onMove { node.children.move(fromOffsets: $0, toOffset: $1); model.changed() }
@@ -1006,26 +1061,12 @@ private struct NativeContentForm: View {
             .globalActions(model)
         .navigationBarBackButtonHidden(true)
         .alert("Save changes?", isPresented: $confirmingBack) {
-            Button("Save") { model.save(afterSaved: { dismiss() }) }
+            Button("Save") { model.save(afterSaved: goBack) }
                 .disabled(!model.ready || model.busy)
-            Button("Don't save", role: .destructive) { model.discard(node); dismiss() }
+            Button("Don't save", role: .destructive) { model.discard(node); goBack() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Save changes before going back? Don't save discards changes to this item.")
-        }
-        .fullScreenCover(isPresented: $editingContent) {
-            NavigationStack {
-                NativeRichField(content: text(editingShort ? "shortContent" : "content"), model: model, paragraphsOnly: editingShort)
-                    .navigationTitle(ui(editingShort ? "Short content" : kind == .news ? "Long content" : "Content"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        Button("Done") {
-                            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                            editingContent = false
-                        }
-                        Button("Save") { model.save() }.disabled(!model.ready || model.busy)
-                    }
-            }
         }
         .fullScreenCover(isPresented: $editingCover, onDismiss: { pickingCover = coverOptions != nil }) {
             NativeRichField.Coordinator.MediaDetailsView(kind: "image", cover: true) { details in
@@ -1054,7 +1095,7 @@ private struct NativeContentForm: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button(action: back) { Label("Back", systemImage: "chevron.left") }.disabled(model.busy)
+                Button(action: back) { Label("Back", systemImage: "chevron.left") }.disabled(confirmsChanges && model.busy)
             }
         }
     }

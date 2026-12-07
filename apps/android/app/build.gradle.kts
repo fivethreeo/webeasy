@@ -19,8 +19,8 @@ android {
         applicationId = "no.webeasy.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50
-        versionName = "0.1.50"
+        versionCode = 51
+        versionName = "0.1.51"
     }
 
     compileOptions {
